@@ -2,6 +2,7 @@ package com.example.lockedsecure
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.XmlResourceParser
 import androidx.test.core.app.ApplicationProvider
@@ -101,6 +102,13 @@ class ManifestContractTest {
             "PowerMenuBlockerService must be directBootAware to protect before first unlock",
             serviceInfo.directBootAware,
         )
+    }
+
+    @Test
+    fun applicationDisablesBackup() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val allowBackup = (context.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP) != 0
+        assertFalse("android:allowBackup must be false", allowBackup)
     }
 
     @Test

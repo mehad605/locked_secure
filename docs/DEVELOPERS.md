@@ -9,10 +9,10 @@ This document is for contributors and engineers who want to understand how Locke
 LockedSecure is engineered to be virtually invisible on resource-constrained Android devices (originally benchmarked for 4 GB RAM / Helio G85 / Android 11 OEM hardware, supporting `minSdk = 24` through `targetSdk = 36`):
 
 - **Zero third-party runtime dependencies:** Built purely on Android framework APIs (`android.app.Activity`, `AccessibilityService`, `DeviceAdminReceiver`, standard Views, `Canvas`/`Path`, `WindowInsets`, `GradientDrawable`/`RippleDrawable`). No Jetpack Compose, Material 3, AndroidX, or `androidx.startup` ContentProviders ship in the release APK.
-- **~59 KB universal signed APK:** With zero native `.so` libraries, a single bytecode-only APK (`classes.dex` = `12.7 KB` compressed, `46` classes, `111` methods) runs identically on `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`.
+- **~56 KB universal signed APK:** With zero native `.so` libraries, a single bytecode-only APK runs identically on `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`.
 - **Event-driven runtime:** Zero background services beyond the OS-bound `AccessibilityService`, zero scheduled jobs, zero alarms, zero wake locks, and zero release `Log.*` calls.
 
-See [docs/RESULTS.md](RESULTS.md) for verified before/after size, RAM, CPU, and startup benchmarks, and [docs/DEPENDENCIES.md](DEPENDENCIES.md) for the complete byte-by-byte APK breakdown.
+See [docs/DEPENDENCIES.md](DEPENDENCIES.md) for the complete dependency justification and byte-by-byte APK breakdown.
 
 ---
 

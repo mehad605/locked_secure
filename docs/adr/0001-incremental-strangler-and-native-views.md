@@ -7,7 +7,7 @@
 
 LockedSecure (`baseline-v1`) is a 454-line, single-screen Android anti-theft utility targeting resource-constrained devices (Realme Narzo 20, Helio G85, 4 GB RAM, Android 11 / Realme UI 2.0, `minSdk = 24`).
 
-Phase 1 baseline measurements (`docs/BASELINE.md`) showed:
+Phase 1 baseline measurements showed:
 - Release APK (arm64-v8a): `4,148,087` bytes (`3.96 MiB`), `67,865` DEX method refs across 2 DEX files (`9,061` classes)
 - `91.6%` of DEX bytecode (`5.93 MB` uncompressed) is `androidx.compose.*` + Material 3
 - `213` resolved runtime artifacts, `1` unstripped native `.so` (`libandroidx.graphics.path.so`), and `3` `androidx.startup` ContentProvider initializers executed on every process start

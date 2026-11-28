@@ -85,11 +85,6 @@ android {
                 "proguard-rules.pro",
             )
         }
-        debug {
-            if (hasSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            }
-        }
     }
 
     compileOptions {
