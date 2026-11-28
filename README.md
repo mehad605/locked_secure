@@ -46,9 +46,10 @@ One clean matte-dark screen. Two clear status indicators. No menus, no clutter, 
   <img src="docs/assets/how-it-works.png" width="100%" alt="How LockedSecure intercepts the power menu while your screen is locked" />
 </p>
 
-- **Blocks the power menu only when locked** — As soon as the system power/shutdown dialog opens while your lock screen is active, LockedSecure dismisses it automatically. When your phone is **unlocked**, your power button works completely normally.
-- **Resists casual uninstallation** — Activating Device Administrator prevents someone from casually uninstalling the app from Settings or the launcher (and optional Device Owner mode blocks ADB uninstall too).
-- **Practically invisible on your phone** — Built without heavy UI frameworks or background polling. The entire signed universal APK is **~59 KB**, uses **0% idle CPU**, schedules **zero background jobs or alarms**, and runs strictly on system window events.
+- **Blocks the power menu & Quick Settings only when locked** — As soon as the system power dialog or an expanded Quick Settings / Control Center panel (where Airplane Mode, Wi-Fi, and Mobile Data live) opens while your lock screen is active, LockedSecure dismisses it automatically. When your phone is **unlocked**, everything works completely normally.
+- **Protects immediately after a reboot (Direct Boot)** — Marked `directBootAware="true"`, so even if a thief forces a hardware reboot, LockedSecure starts automatically on the encrypted lock screen *before* your PIN is entered once.
+- **Resists uninstallation & Safe Mode bypass** — Activating Device Administrator blocks casual uninstallation, and optional Device Owner mode blocks both `adb uninstall` and Safe Mode reboot (`DISALLOW_SAFE_BOOT`).
+- **Practically invisible on your phone** — Built without heavy UI frameworks or background polling. The entire signed universal APK is **~55 KB**, uses **0% idle CPU**, schedules **zero background jobs or alarms**, and runs strictly on system window events.
 - **100% Offline & Private** — Requests **zero internet permissions**, cannot read your screen content (`canRetrieveWindowContent="false"`), and collects zero analytics or personal data.
 
 ---
@@ -105,13 +106,14 @@ No honest security tool claims to be unbreakable. A determined thief has a few o
 | Loophole a Thief Might Try | Status | How to Close or Mitigate It |
 |---|---|---|
 | **Holding Power & tapping Shut Down / Restart** | **Blocked by LockedSecure** | Automatic whenever your screen is locked. |
-| **Swiping down Quick Settings on the lock screen** (to toggle **Airplane Mode**, Wi-Fi, Mobile Data, or the Quick Settings power button) | **Closeable in Android Settings** | Disable lock-screen Quick Settings in your phone's settings (e.g., **Settings → Notification & status bar → Lock screen → turn OFF "Swipe down on lock screen"**). On Samsung/Pixel/Realme UI, also turn on **"Require password to power off"** if available. |
-| **Uninstalling LockedSecure** | **Blocked by Device Admin** | Keep **Admin Protection** enabled (and optionally provision Device Owner mode to block ADB uninstall). |
-| **OEM battery saver killing the blocker** | **Closeable in Android Settings** | Set LockedSecure's battery usage to **Unrestricted / Don't optimize** and disable auto-sleep for the app. |
-| **Booting into Android Safe Mode** (holding Volume Down during reboot disables third-party Accessibility Services) | **Partial / OS-controlled** | Standard apps cannot block Safe Mode; only **Device Owner** policy (`DISALLOW_SAFE_BOOT`) or OEM firmware locks can restrict Safe Mode. |
-| **Long-press hardware force reboot** (holding Power 10–15s or Power + Volume Down) | **Hardware limit** | Handled below Android in the power-management chip (PMIC) — **no Android app can intercept it**. Fortunately, on most modern phones this triggers a **reboot** rather than permanent power-off, so the phone powers right back on (still locked). |
+| **Powering off right after a force-reboot (before first unlock)** | **Blocked by LockedSecure (`v2.1+`)** | `PowerMenuBlockerService` is Direct-Boot aware (`android:directBootAware="true"`), so it starts automatically even before your PIN is entered after a reboot. |
+| **Swiping down Quick Settings on the lock screen** (Airplane Mode, Wi-Fi, Mobile Data, Quick Settings power tile) | **Blocked by LockedSecure (`v2.1+`) + OS Setting** | LockedSecure automatically collapses expanded Quick Settings / Control Center panels while locked. For belt-and-suspenders protection, also disable lock-screen Quick Settings in Android Settings (**Settings → Notification & status bar → Lock screen → turn OFF "Swipe down on lock screen"**). |
+| **Uninstalling LockedSecure** | **Blocked by Device Admin** | Keep **Admin Protection** enabled (and optionally provision Device Owner mode to block `adb uninstall`). |
+| **Booting into Android Safe Mode** (holding Volume Down during reboot disables third-party Accessibility Services) | **Blocked in Device Owner mode (`v2.1+`)** | Provisioning LockedSecure as Device Owner automatically enforces `DISALLOW_SAFE_BOOT`. Without Device Owner, standard Android apps cannot block Safe Mode. |
+| **OEM battery saver killing the blocker** | **Closeable in Android Settings** | Set LockedSecure's battery usage to **Unrestricted / Don't optimize** and lock it in Recents. |
+| **Long-press hardware force reboot** (holding Power 10–15s or Power + Volume Down) | **Hardware limit** | Handled below Android in the power-management chip (PMIC) — **no Android app can intercept it**. On most modern phones this triggers a **reboot** rather than permanent power-off, and with Direct Boot enabled LockedSecure resumes protection as soon as the phone boots back to the lock screen. |
 | **Ejecting the physical SIM card** | **Physical limit** | Use an **eSIM** where supported and enable a **SIM PIN** so the SIM can't be abused or swapped freely. |
-| **Removing the battery, draining it, or using a Faraday bag** | **Physical limit** | Impossible for any software to prevent — if someone removes the battery or blocks all radio signals, no app can stop that. LockedSecure is designed to eliminate the *easy* shutdown so you keep those crucial first minutes to call and locate your device. |
+| **Removing the battery, draining it, or using a Faraday bag** | **Physical limit** | Impossible for any software to prevent — if someone removes the battery or blocks all radio signals, no app can stop that. LockedSecure eliminates every software-preventable shutdown so you keep those crucial first minutes to call and locate your device. |
 
 ---
 

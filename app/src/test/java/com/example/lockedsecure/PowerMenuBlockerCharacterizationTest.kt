@@ -136,4 +136,51 @@ class PowerMenuBlockerCharacterizationTest {
         service.onInterrupt()
         assertTrue(shadowService.globalActionsPerformed.isEmpty())
     }
+
+    @Test
+    fun dismissesQuickSettingsAndControlCenterWhenLocked() {
+        shadowOf(keyguardManager).setKeyguardLocked(true)
+
+        service.onAccessibilityEvent(
+            event(pkg = "com.android.systemui", cls = "com.android.systemui.qs.QSPanel"),
+        )
+        service.onAccessibilityEvent(
+            event(pkg = "com.coloros.systemui", cls = "com.oplus.systemui.OplusControlCenter"),
+        )
+        val qsAnnouncement =
+            event(
+                pkg = "com.android.systemui",
+                cls = "android.widget.FrameLayout",
+            ).apply {
+                text.add("Quick settings.")
+            }
+        service.onAccessibilityEvent(qsAnnouncement)
+
+        assertEquals(
+            listOf(
+                AccessibilityService.GLOBAL_ACTION_BACK,
+                AccessibilityService.GLOBAL_ACTION_BACK,
+                AccessibilityService.GLOBAL_ACTION_BACK,
+            ),
+            shadowService.globalActionsPerformed,
+        )
+    }
+
+    @Test
+    fun allowsQuickSettingsWhenUnlockedAndNeverInterruptsKeyguardUnlock() {
+        shadowOf(keyguardManager).setKeyguardLocked(false)
+        service.onAccessibilityEvent(
+            event(pkg = "com.android.systemui", cls = "com.android.systemui.qs.QSPanel"),
+        )
+
+        shadowOf(keyguardManager).setKeyguardLocked(true)
+        service.onAccessibilityEvent(
+            event(pkg = "com.android.systemui", cls = "com.android.systemui.keyguard.KeyguardBouncer"),
+        )
+        service.onAccessibilityEvent(
+            event(pkg = "com.android.dialer", cls = "com.android.incallui.InCallActivity"),
+        )
+
+        assertTrue(shadowService.globalActionsPerformed.isEmpty())
+    }
 }

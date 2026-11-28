@@ -56,4 +56,40 @@ class UninstallProtectionUseCaseTest {
             useCase.activateIfDeviceOwner(),
         )
     }
+
+    @Test
+    fun blocksSafeBootWhenDeviceOwnerAndPropagatesFailure() {
+        var safeBootBlocked = false
+        val okUseCase =
+            DeviceAdminFactory.createUseCase(
+                object : DevicePolicyGateway {
+                    override fun isDeviceOwner(): Boolean = true
+
+                    override fun blockAppUninstall(): Result<Unit> = Result.success(Unit)
+
+                    override fun blockSafeBoot(): Result<Unit> {
+                        safeBootBlocked = true
+                        return Result.success(Unit)
+                    }
+                },
+            )
+        assertEquals(UninstallProtectionResult.Activated, okUseCase.activateIfDeviceOwner())
+        assertEquals(true, safeBootBlocked)
+
+        val failUseCase =
+            DeviceAdminFactory.createUseCase(
+                object : DevicePolicyGateway {
+                    override fun isDeviceOwner(): Boolean = true
+
+                    override fun blockAppUninstall(): Result<Unit> = Result.success(Unit)
+
+                    override fun blockSafeBoot(): Result<Unit> =
+                        Result.failure(SecurityException("safe boot restriction denied"))
+                },
+            )
+        assertEquals(
+            UninstallProtectionResult.Failed("safe boot restriction denied"),
+            failUseCase.activateIfDeviceOwner(),
+        )
+    }
 }

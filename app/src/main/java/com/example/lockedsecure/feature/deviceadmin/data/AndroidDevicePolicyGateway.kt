@@ -3,6 +3,7 @@ package com.example.lockedsecure.feature.deviceadmin.data
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
+import android.os.UserManager
 import com.example.lockedsecure.feature.deviceadmin.domain.DevicePolicyGateway
 
 /**
@@ -22,12 +23,22 @@ class AndroidDevicePolicyGateway(
 
     override fun isDeviceOwner(): Boolean = devicePolicyManager()?.isDeviceOwnerApp(appContext.packageName) == true
 
-    override fun blockAppUninstall(): Result<Unit> {
+    override fun blockAppUninstall(): Result<Unit> =
+        runDpmAction { manager ->
+            manager.setUninstallBlocked(adminComponent, appContext.packageName, true)
+        }
+
+    override fun blockSafeBoot(): Result<Unit> =
+        runDpmAction { manager ->
+            manager.addUserRestriction(adminComponent, UserManager.DISALLOW_SAFE_BOOT)
+        }
+
+    private inline fun runDpmAction(action: (DevicePolicyManager) -> Unit): Result<Unit> {
         val manager =
             devicePolicyManager()
                 ?: return Result.failure(IllegalStateException("DevicePolicyManager unavailable"))
         return try {
-            manager.setUninstallBlocked(adminComponent, appContext.packageName, true)
+            action(manager)
             Result.success(Unit)
         } catch (error: SecurityException) {
             Result.failure(error)

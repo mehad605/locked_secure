@@ -90,6 +90,20 @@ class ManifestContractTest {
     }
 
     @Test
+    fun powerMenuBlockerServiceIsDirectBootAware() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val serviceInfo =
+            context.packageManager.getServiceInfo(
+                ComponentName(context, PowerMenuBlockerService::class.java),
+                0,
+            )
+        assertTrue(
+            "PowerMenuBlockerService must be directBootAware to protect before first unlock",
+            serviceInfo.directBootAware,
+        )
+    }
+
+    @Test
     fun accessibilityConfigMaintainsLeastPrivilege() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val resId =

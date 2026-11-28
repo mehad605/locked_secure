@@ -70,4 +70,32 @@ class PowerMenuActionPolicyTest {
             ) == PowerMenuDecision.BLOCK_AND_DISMISS,
         )
     }
+
+    @Test
+    fun dismissesQuickSettingsOnlyWhenLockedAndSkipsKeyguardSurfaces() {
+        var locked = true
+        val policy = PowerBlockerFactory.createPolicy(lockStateProvider = { locked })
+        val qsEvent =
+            PowerMenuEvent(
+                isWindowStateChanged = true,
+                packageName = "com.android.systemui",
+                className = "android.widget.FrameLayout",
+                eventText = "Quick settings.",
+            )
+
+        assertEquals(PowerMenuDecision.DISMISS_QUICK_SETTINGS, policy.evaluate(qsEvent))
+
+        locked = false
+        assertEquals(PowerMenuDecision.ALLOW, policy.evaluate(qsEvent))
+
+        locked = true
+        val bouncerEvent =
+            PowerMenuEvent(
+                isWindowStateChanged = true,
+                packageName = "com.android.systemui",
+                className = "com.android.systemui.keyguard.KeyguardBouncer",
+                eventText = "Quick settings",
+            )
+        assertEquals(PowerMenuDecision.ALLOW, policy.evaluate(bouncerEvent))
+    }
 }

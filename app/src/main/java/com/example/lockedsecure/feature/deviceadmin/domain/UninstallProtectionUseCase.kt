@@ -1,11 +1,12 @@
 package com.example.lockedsecure.feature.deviceadmin.domain
 
 /**
- * Enforces uninstall protection when the application is enabled as a Device Administrator.
+ * Enforces Device Owner anti-tamper protections (uninstall blocking and Safe Mode restriction)
+ * when the application is enabled as a Device Administrator.
  */
 interface UninstallProtectionUseCase {
     /**
-     * Activates uninstall blocking if the app is configured as Device Owner.
+     * Activates uninstall blocking and Safe Mode blocking if the app is configured as Device Owner.
      */
     fun activateIfDeviceOwner(): UninstallProtectionResult
 }
@@ -20,10 +21,13 @@ internal class DefaultUninstallProtectionUseCase(
         if (!gateway.isDeviceOwner()) {
             return UninstallProtectionResult.NotDeviceOwner
         }
-        return gateway.blockAppUninstall().fold(
-            onSuccess = { UninstallProtectionResult.Activated },
-            onFailure = { error -> UninstallProtectionResult.Failed(error.message) },
-        )
+        return gateway
+            .blockAppUninstall()
+            .mapCatching { gateway.blockSafeBoot().getOrThrow() }
+            .fold(
+                onSuccess = { UninstallProtectionResult.Activated },
+                onFailure = { error -> UninstallProtectionResult.Failed(error.message) },
+            )
     }
 }
 

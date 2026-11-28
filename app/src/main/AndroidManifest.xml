@@ -21,6 +21,7 @@
 
         <service
             android:name=".PowerMenuBlockerService"
+            android:directBootAware="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="false">
             <intent-filter>
