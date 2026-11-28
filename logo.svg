@@ -1,56 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="LockedSecure Logo">
   <defs>
-    <!-- Background Gradient for Matte Squircle -->
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1E1E24" />
-      <stop offset="100%" stop-color="#0D0D11" />
+    <radialGradient id="bgGlow" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#192422" />
+      <stop offset="55%" stop-color="#111318" />
+      <stop offset="100%" stop-color="#0B0B0F" />
+    </radialGradient>
+    <linearGradient id="shieldStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="55%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#059669" />
     </linearGradient>
-    
-    <!-- Neon Emerald Glow Filter -->
-    <filter id="emeraldGlow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="10" result="blur" />
-      <feComponentTransfer in="blur" result="glow">
-        <feFuncA type="linear" slope="0.6"/>
-      </feComponentTransfer>
+    <linearGradient id="shieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.04" />
+    </linearGradient>
+    <linearGradient id="lockBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#D1FAE5" />
+    </linearGradient>
+    <linearGradient id="shackleStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#A7F3D0" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feColorMatrix in="blur" type="matrix"
+        values="0 0 0 0 0.06
+                0 0 0 0 0.72
+                0 0 0 0 0.50
+                0 0 0 0.35 0" result="coloredBlur" />
       <feMerge>
-        <feMergeNode in="glow" />
+        <feMergeNode in="coloredBlur" />
         <feMergeNode in="SourceGraphic" />
       </feMerge>
     </filter>
-    
-    <!-- Shield Outline Gradient -->
-    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#10B981" />
-      <stop offset="100%" stop-color="#059669" />
-    </linearGradient>
   </defs>
 
-  <!-- Background Squircle with Matte Border -->
-  <rect x="16" y="16" width="480" height="480" rx="130" fill="url(#bgGrad)" stroke="#22222B" stroke-width="12" />
+  <!-- Squircle Container (works cleanly on both Light and Dark themes) -->
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#bgGlow)" stroke="#262830" stroke-width="10" />
+  <rect x="30" y="30" width="452" height="452" rx="102" fill="none" stroke="#10B981" stroke-opacity="0.12" stroke-width="3" />
 
-  <!-- Subtle Inner Ring for Matte Depth -->
-  <rect x="28" y="28" width="456" height="456" rx="118" fill="none" stroke="#17171C" stroke-width="6" opacity="0.6" />
+  <!-- Subtle ambient emerald aura behind emblem -->
+  <circle cx="256" cy="252" r="142" fill="#10B981" fill-opacity="0.07" />
 
-  <!-- Shield Shape Outline -->
-  <path d="M 256, 100 C 375, 100 390, 142 390, 230 C 390, 342 256, 416 256, 416 C 256, 416 122, 342 122, 230 C 122, 142 137, 100 256, 100 Z" 
-        fill="none" 
-        stroke="url(#shieldGrad)" 
-        stroke-width="16" 
-        stroke-linecap="round" 
-        stroke-linejoin="round" />
+  <!-- Outer Geometric Security Shield -->
+  <path d="M 256,88
+           C 340,88 386,112 396,130
+           L 396,244
+           C 396,342 324,398 256,426
+           C 188,398 116,342 116,244
+           L 116,130
+           C 126,112 172,88 256,88 Z"
+        fill="url(#shieldFill)"
+        stroke="url(#shieldStroke)"
+        stroke-width="16"
+        stroke-linejoin="round"
+        filter="url(#softGlow)" />
 
-  <!-- Inner Power Button (Active Glow) -->
-  <path d="M 215 230 A 52 52 0 1 0 297 230" 
-        fill="none" 
-        stroke="#10B981" 
-        stroke-width="16" 
-        stroke-linecap="round" 
-        filter="url(#emeraldGlow)" />
+  <!-- Padlock Shackle (closed & locked) -->
+  <path d="M 212,232 L 212,196 C 212,168 232,148 256,148 C 280,148 300,168 300,196 L 300,232"
+        fill="none"
+        stroke="url(#shackleStroke)"
+        stroke-width="20"
+        stroke-linecap="round" />
 
-  <!-- Inner Power Line (Active Glow) -->
-  <line x1="256" y1="180" x2="256" y2="235" 
-        stroke="#10B981" 
-        stroke-width="16" 
-        stroke-linecap="round" 
-        filter="url(#emeraldGlow)" />
+  <!-- Padlock Body -->
+  <rect x="186" y="226" width="140" height="112" rx="24" fill="url(#lockBody)" />
+
+  <!-- Keyhole Cutout (clean geometric lock-core) -->
+  <circle cx="256" cy="272" r="15" fill="#0D0D11" />
+  <path d="M 248,278 L 264,278 L 268,312 C 268,316 263,318 256,318 C 249,318 244,316 244,312 Z" fill="#0D0D11" />
 </svg>

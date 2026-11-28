@@ -1,141 +1,135 @@
-# LockedSecure
+<p align="center">
+  <img src="logo.svg" width="132" height="132" alt="LockedSecure Shield & Padlock Icon" />
+</p>
+
+<h1 align="center">LockedSecure</h1>
 
 <p align="center">
-  <img src="logo.svg" width="128" height="128" alt="LockedSecure Logo" />
+  <strong>Don't let a thief power off your locked phone.</strong><br />
+  An ultra-lightweight (~59 KB), 100% offline anti-theft shield for Android.
 </p>
 
 <p align="center">
-  <strong>Ultra-lightweight anti-theft shield for Android — blocks the power menu while your screen is locked.</strong>
-</p>
-
-<p align="center">
-  <a href="#features">Features</a> •
-  <a href="#installation">Installation</a> •
-  <a href="#usage">Usage</a> •
-  <a href="#build--verify">Build &amp; Verify</a> •
-  <a href="#architecture">Architecture</a> •
-  <a href="#release">Release</a> •
-  <a href="#license">License</a>
+  <a href="https://github.com/mehad605/locked_secure/releases/latest"><strong>Download Latest APK</strong></a> •
+  <a href="#why-i-built-this">Why It Exists</a> •
+  <a href="#how-it-works">How It Works</a> •
+  <a href="#2-minute-setup">Setup</a> •
+  <a href="#real-world-loopholes--how-to-close-them">Loopholes &amp; Hardening</a> •
+  <a href="docs/DEVELOPERS.md">For Developers</a>
 </p>
 
 ---
 
-LockedSecure (`com.example.lockedsecure`) is a minimal, offline-only Android security utility that prevents unauthorized device shutdown while the lock screen is active. It intercepts the system power dialog via a least-privilege `AccessibilityService` (`canRetrieveWindowContent="false"`) and reinforces uninstall deterrence via a `DeviceAdminReceiver`.
+## Why I Built This
 
-Built strictly on Android platform APIs (`minSdk = 24`, zero third-party runtime dependencies), the signed universal release APK is **~59 KB**, runs zero startup `ContentProvider`s, schedules zero background jobs or alarms, and declares zero internet permissions.
+If you drop your phone — or someone steals it — **the very first thing a thief does is try to shut it down.**
 
-## Features
+Once the phone is off, you can't call it to hear it ring even if they're standing a few feet away, and you can't locate it with Find My Device. You lose the most critical minutes for getting it back.
 
-- **Power Menu Blocking** — Dismisses the system power/global-actions dialog (`GLOBAL_ACTION_BACK`) whenever the keyguard is locked.
-- **Uninstall Protection** — Registers as a Device Administrator; when provisioned as Device Owner, activates `setUninstallBlocked(true)`.
-- **Offline by Design** — Zero network permissions, zero telemetry, zero external dependencies.
-- **Minimal Matte-Dark Dashboard** — Single edge-to-edge screen displaying live protection status and direct shortcuts to system settings.
-- **Universal ~59 KB APK** — Zero native `.so` libraries; one tiny signed APK works on all CPU architectures (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).
+**LockedSecure** was created around one simple idea: **block that first move.** When your screen is locked, holding the power button should not give anyone an easy way to power off your device. You stay reachable, your phone stays online, and anyone holding it has to work much harder than tapping *Shut down*.
 
-## Prerequisites
+---
 
-- **JDK 17** (Temurin recommended; Gradle toolchain resolver included)
-- **Android SDK** with `platforms;android-36` and `build-tools;36.0.0`
-- **Gradle 9.1.0** (wrapper included, SHA-256 verified)
+## See It in Action
 
-## Installation
+<p align="center">
+  <img src="docs/assets/dashboard-showcase.png" width="100%" alt="LockedSecure Dashboard — Shield Offline vs Shield Active" />
+</p>
 
-### Sideload (pre-built universal APK)
+One clean matte-dark screen. Two clear status indicators. No menus, no clutter, no accounts, and no ads.
 
-Download the latest signed universal APK and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/mehad605/locked_secure/releases):
+---
+
+## How It Works
+
+<p align="center">
+  <img src="docs/assets/how-it-works.png" width="100%" alt="How LockedSecure intercepts the power menu while your screen is locked" />
+</p>
+
+- **Blocks the power menu only when locked** — As soon as the system power/shutdown dialog opens while your lock screen is active, LockedSecure dismisses it automatically. When your phone is **unlocked**, your power button works completely normally.
+- **Resists casual uninstallation** — Activating Device Administrator prevents someone from casually uninstalling the app from Settings or the launcher (and optional Device Owner mode blocks ADB uninstall too).
+- **Practically invisible on your phone** — Built without heavy UI frameworks or background polling. The entire signed universal APK is **~59 KB**, uses **0% idle CPU**, schedules **zero background jobs or alarms**, and runs strictly on system window events.
+- **100% Offline & Private** — Requests **zero internet permissions**, cannot read your screen content (`canRetrieveWindowContent="false"`), and collects zero analytics or personal data.
+
+---
+
+## Adaptive Icon for Any Theme
+
+Designed around a clean **Shield + Padlock** mark that adapts cleanly to light themes, dark themes, custom launcher shapes, and **Android 13+ Material You themed icons**:
+
+<p align="center">
+  <img src="docs/assets/icon-adaptive.png" width="100%" alt="LockedSecure adaptive icon across Light, Dark, and Material You themes" />
+</p>
+
+---
+
+## 2-Minute Setup
+
+### 1. Download & Install
+Grab the latest universal APK from the **[Releases page](https://github.com/mehad605/locked_secure/releases/latest)** (works on **Android 7.0+ / API 24+** across all CPU architectures — no need to guess arm64 vs. armv7):
 
 ```bash
+# Optional: verify checksum before installing
 sha256sum -c SHA256SUMS.txt
-adb install locked-secure-v2.0.0-universal.apk
 ```
 
-### Build from source
+Tap the downloaded `locked-secure-*-universal.apk` on your phone (or install via `adb install`).
 
-```bash
-git clone https://github.com/mehad605/locked_secure.git
-cd locked_secure
-./gradlew assembleRelease
-```
-
-The release APK is written to `app/build/outputs/apk/release/app-release.apk` (or `app-release-unsigned.apk` if no signing config is provided).
-
-## Usage
-
+### 2. Activate Both Shields
 1. Open **LockedSecure**.
-2. Tap **Enable Power Blocker** and turn on LockedSecure in Android Accessibility settings.
-3. Tap **Enable Admin Protection** and activate LockedSecure as a Device Administrator.
+2. Tap **Enable Power Blocker** and turn on **LockedSecure** under Android Accessibility settings.
+3. Return to the app and tap **Enable Admin Protection** to activate Device Administrator.
 
-> **Android 13+ note:** If the Accessibility toggle is greyed out after sideloading, open **Settings → Apps → LockedSecure → ⋮ → Allow restricted settings**, then return to Accessibility settings.
+When both rows turn emerald green and read **Shield Active**, you're protected.
 
-### Optional: Device Owner mode (blocks ADB uninstall)
+> **Android 13+ sideload tip:** If the Accessibility toggle appears greyed out ("Restricted setting"), go to **Settings → Apps → LockedSecure → ⋮ (top-right menu) → Allow restricted settings**, then return and enable Power Blocker.
+
+### 3. Keep It Alive on Aggressive OEM Phones (Realme UI, Xiaomi, Samsung, Oppo)
+Some Android skins aggressively kill background Accessibility Services to save battery. For maximum reliability:
+- Open **Settings → Apps → LockedSecure → Battery** and choose **Unrestricted** (or **Allow background activity**).
+- Lock **LockedSecure** in your Recents screen if your ROM supports app locking.
+
+### Optional: Maximum Uninstall Protection (Device Owner via ADB)
+For power users who want to block even `adb uninstall` (requires a freshly provisioned device or no accounts temporarily):
 
 ```bash
 adb shell dpm set-device-owner com.example.lockedsecure/.AdminReceiver
 ```
 
-## Build & Verify
+---
 
-### Run debug build
+## Real-World Loopholes & How to Close Them
 
-```bash
-./gradlew assembleDebug
-```
+No honest security tool claims to be unbreakable. A determined thief has a few other tricks beyond tapping *Power off* — here is every real-world loophole, which ones **you can close right now**, and where physical hardware limits begin:
 
-### Run full quality & test suite
+| Loophole a Thief Might Try | Status | How to Close or Mitigate It |
+|---|---|---|
+| **Holding Power & tapping Shut Down / Restart** | **Blocked by LockedSecure** | Automatic whenever your screen is locked. |
+| **Swiping down Quick Settings on the lock screen** (to toggle **Airplane Mode**, Wi-Fi, Mobile Data, or the Quick Settings power button) | **Closeable in Android Settings** | Disable lock-screen Quick Settings in your phone's settings (e.g., **Settings → Notification & status bar → Lock screen → turn OFF "Swipe down on lock screen"**). On Samsung/Pixel/Realme UI, also turn on **"Require password to power off"** if available. |
+| **Uninstalling LockedSecure** | **Blocked by Device Admin** | Keep **Admin Protection** enabled (and optionally provision Device Owner mode to block ADB uninstall). |
+| **OEM battery saver killing the blocker** | **Closeable in Android Settings** | Set LockedSecure's battery usage to **Unrestricted / Don't optimize** and disable auto-sleep for the app. |
+| **Booting into Android Safe Mode** (holding Volume Down during reboot disables third-party Accessibility Services) | **Partial / OS-controlled** | Standard apps cannot block Safe Mode; only **Device Owner** policy (`DISALLOW_SAFE_BOOT`) or OEM firmware locks can restrict Safe Mode. |
+| **Long-press hardware force reboot** (holding Power 10–15s or Power + Volume Down) | **Hardware limit** | Handled below Android in the power-management chip (PMIC) — **no Android app can intercept it**. Fortunately, on most modern phones this triggers a **reboot** rather than permanent power-off, so the phone powers right back on (still locked). |
+| **Ejecting the physical SIM card** | **Physical limit** | Use an **eSIM** where supported and enable a **SIM PIN** so the SIM can't be abused or swapped freely. |
+| **Removing the battery, draining it, or using a Faraday bag** | **Physical limit** | Impossible for any software to prevent — if someone removes the battery or blocks all radio signals, no app can stop that. LockedSecure is designed to eliminate the *easy* shutdown so you keep those crucial first minutes to call and locate your device. |
 
-```bash
-./gradlew spotlessCheck detekt lint test assembleRelease
-```
+---
 
-### Auto-format Kotlin & Gradle files
+## Privacy Guarantee
 
-```bash
-./gradlew spotlessApply
-```
+- **Zero internet permission** (`INTERNET`, `ACCESS_NETWORK_STATE`, and `ACCESS_WIFI_STATE` are not declared — enforced automatically in tests).
+- **Zero window content access** (`canRetrieveWindowContent="false"` — LockedSecure never reads passwords, messages, or screen text; it only sees the window class name when a system dialog opens).
+- **Zero trackers, telemetry, or third-party SDKs.**
 
-### Signed local release build
+---
 
-Create `app/keystore.properties` (git-ignored) or export the `ANDROID_SIGNING_*` variables documented in [.env.example](.env.example):
+## For Developers
 
-```properties
-storeFile=../release-key.jks
-storePassword=your_store_password
-keyAlias=your_key_alias
-keyPassword=your_key_password
-```
+Want to build from source, inspect the zero-dependency Clean Architecture, run the automated test/lint/Detekt/Spotless suite, or contribute?
 
-Then run `./gradlew assembleRelease`.
+See the dedicated **[Developer & Technical Guide (`docs/DEVELOPERS.md`)](docs/DEVELOPERS.md)** — along with [Architecture](docs/ARCHITECTURE.md), [How-To Recipes](docs/HOW_TO.md), [Dependencies & Size Breakdown](docs/DEPENDENCIES.md), [Releasing](docs/RELEASING.md), and [Contributing](CONTRIBUTING.md).
 
-### Release smoke test (requires connected Android device or emulator)
-
-```bash
-bash scripts/verify_release_smoke.sh app/build/outputs/apk/release/app-release.apk
-```
-
-## Architecture
-
-LockedSecure uses a clean **package-by-feature** layout (`ui` → `domain` ← `data`) with lazy manual DI (`AppGraph`) and automated boundary enforcement (`ArchitectureBoundaryTest`):
-
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Architecture diagram, package map, and data flows
-- [docs/HOW_TO.md](docs/HOW_TO.md) — Tested recipes for adding features, screens, settings, or replacing layers
-- [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) — Complete dependency & APK byte breakdown
-- [docs/adr/](docs/adr/) — Architecture Decision Records
-- [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution workflow and style rules
-
-## Release
-
-Automated releases are built and published via [.github/workflows/release.yml](.github/workflows/release.yml) from signed SemVer tags (`vMAJOR.MINOR.PATCH`). See [docs/RELEASING.md](docs/RELEASING.md) for the full release, dry-run, and key-rotation runbook, and [docs/REPO_SETTINGS.md](docs/REPO_SETTINGS.md) for recommended GitHub repository protections.
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Language | Kotlin (JVM 17 toolchain) |
-| UI | Pure Android Framework Views (`minSdk = 24`, `targetSdk = 36`) |
-| Architecture | Package-by-feature Clean Architecture + manual lazy DI (`AppGraph`) |
-| Build | Gradle 9.1.0 + AGP 9.0.1 + R8 full mode |
-| Quality Gates | Spotless (ktlint), Detekt, Android Lint (`warningsAsErrors`), JUnit 4 + Robolectric |
-| CI/CD | GitHub Actions with SHA-pinned actions, SBOM, SLSA provenance, SHA-256 checksums |
+---
 
 ## License
 

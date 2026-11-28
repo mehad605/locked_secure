@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Dedicated single-color monochrome layer for Android 13+ Material You themed icons -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.62"
+        android:scaleY="0.62">
+
+        <!-- Outer shield outline -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M54,14 C74,14 85,20 88,25 L88,52 C88,76 71,90 54,96 C37,90 20,76 20,52 L20,25 C23,20 34,14 54,14 Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="4.5" />
+
+        <!-- Closed padlock shackle -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M43,50 L43,41 C43,34.5 48,29.5 54,29.5 C60,29.5 65,34.5 65,41 L65,50"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="5" />
+
+        <!-- Padlock body with clean non-self-intersecting keyhole cutout via evenOdd fillType -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M42,48 L66,48 C69.3,48 72,50.7 72,54 L72,71 C72,74.3 69.3,77 66,77 L42,77 C38.7,77 36,74.3 36,71 L36,54 C36,50.7 38.7,48 42,48 Z M54,56 C56.3,56 58,57.7 58,60 C58,61.6 57.1,63 55.8,63.6 L56.8,71.2 C56.9,72 56.2,72.5 54,72.5 C51.8,72.5 51.1,72 51.2,71.2 L52.2,63.6 C50.9,63 50,61.6 50,60 C50,57.7 51.7,56 54,56 Z" />
+    </group>
+</vector>

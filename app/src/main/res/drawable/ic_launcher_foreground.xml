@@ -1,37 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="512"
-    android:viewportHeight="512">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
 
-    <!-- Group that centers and scales the logo to fit standard adaptive masks safely -->
+    <!-- Scaled strictly inside the 66dp adaptive-icon safe zone (21dp..87dp) -->
     <group
-        android:pivotX="256"
-        android:pivotY="256"
-        android:scaleX="0.65"
-        android:scaleY="0.65">
-        
-        <!-- Shield Outline -->
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.62"
+        android:scaleY="0.62">
+
+        <!-- Translucent emerald shield interior -->
         <path
-            android:pathData="M 256, 100 C 375, 100 390, 142 390, 230 C 390, 342 256, 416 256, 416 C 256, 416 122, 342 122, 230 C 122, 142 137, 100 256, 100 Z"
+            android:fillColor="#2610B981"
+            android:pathData="M54,14 C74,14 85,20 88,25 L88,52 C88,76 71,90 54,96 C37,90 20,76 20,52 L20,25 C23,20 34,14 54,14 Z" />
+
+        <!-- Precision emerald shield border -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M54,14 C74,14 85,20 88,25 L88,52 C88,76 71,90 54,96 C37,90 20,76 20,52 L20,25 C23,20 34,14 54,14 Z"
             android:strokeColor="#10B981"
-            android:strokeWidth="18"
             android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
+            android:strokeLineJoin="round"
+            android:strokeWidth="4.2" />
 
-        <!-- Power Button Ring -->
+        <!-- Closed padlock shackle -->
         <path
-            android:pathData="M 215 230 A 52 52 0 1 0 297 230"
-            android:strokeColor="#10B981"
-            android:strokeWidth="18"
-            android:strokeLineCap="round" />
+            android:fillColor="#00000000"
+            android:pathData="M43,50 L43,41 C43,34.5 48,29.5 54,29.5 C60,29.5 65,34.5 65,41 L65,50"
+            android:strokeColor="#6EE7B7"
+            android:strokeLineCap="round"
+            android:strokeWidth="5" />
 
-        <!-- Power Button Line -->
+        <!-- Solid crisp white-mint padlock body -->
         <path
-            android:pathData="M 256 180 L 256 235"
-            android:strokeColor="#10B981"
-            android:strokeWidth="18"
-            android:strokeLineCap="round" />
-            
+            android:fillColor="#F4F4F5"
+            android:pathData="M42,48 L66,48 C69.3,48 72,50.7 72,54 L72,71 C72,74.3 69.3,77 66,77 L42,77 C38.7,77 36,74.3 36,71 L36,54 C36,50.7 38.7,48 42,48 Z" />
+
+        <!-- Dark keyhole cutout -->
+        <path
+            android:fillColor="#0D0D11"
+            android:pathData="M54,56.5 A3.8,3.8 0 1,0 54,64.1 A3.8,3.8 0 1,0 54,56.5 Z" />
+        <path
+            android:fillColor="#0D0D11"
+            android:pathData="M52,62.5 L56,62.5 L57,71.2 C57,72 55.8,72.5 54,72.5 C52.2,72.5 51,72 51,71.2 Z" />
     </group>
 </vector>
