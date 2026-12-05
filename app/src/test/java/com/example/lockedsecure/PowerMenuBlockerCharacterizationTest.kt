@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.Context
 import android.view.accessibility.AccessibilityEvent
+import com.example.lockedsecure.app.LockedSecureApp
+import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -138,8 +140,9 @@ class PowerMenuBlockerCharacterizationTest {
     }
 
     @Test
-    fun dismissesQuickSettingsAndControlCenterWhenLocked() {
+    fun dismissesQuickSettingsAndControlCenterWhenLockedInBlockShadeMode() {
         shadowOf(keyguardManager).setKeyguardLocked(true)
+        LockedSecureApp.graph(service).lockScreenShadeModeStore.writeMode(LockScreenShadeMode.BLOCK_SHADE)
 
         service.onAccessibilityEvent(
             event(pkg = "com.android.systemui", cls = "com.android.systemui.qs.QSPanel"),
@@ -164,6 +167,22 @@ class PowerMenuBlockerCharacterizationTest {
             ),
             shadowService.globalActionsPerformed,
         )
+    }
+
+    @Test
+    fun doesNotCollapseNotificationShadeInShieldTogglesOrAllowModes() {
+        shadowOf(keyguardManager).setKeyguardLocked(true)
+        LockedSecureApp.graph(service).lockScreenShadeModeStore.writeMode(LockScreenShadeMode.SHIELD_TOGGLES)
+        service.onAccessibilityEvent(
+            event(pkg = "com.android.systemui", cls = "com.android.systemui.qs.QSPanel"),
+        )
+
+        LockedSecureApp.graph(service).lockScreenShadeModeStore.writeMode(LockScreenShadeMode.ALLOW_SHADE)
+        service.onAccessibilityEvent(
+            event(pkg = "com.android.systemui", cls = "com.android.systemui.qs.QSPanel"),
+        )
+
+        assertTrue(shadowService.globalActionsPerformed.isEmpty())
     }
 
     @Test

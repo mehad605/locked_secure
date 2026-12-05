@@ -72,9 +72,14 @@ class PowerMenuActionPolicyTest {
     }
 
     @Test
-    fun dismissesQuickSettingsOnlyWhenLockedAndSkipsKeyguardSurfaces() {
+    fun routesQuickSettingsAccordingToSelectedShadeModeAndSkipsKeyguardSurfaces() {
         var locked = true
-        val policy = PowerBlockerFactory.createPolicy(lockStateProvider = { locked })
+        var mode = LockScreenShadeMode.SHIELD_TOGGLES
+        val policy =
+            PowerBlockerFactory.createPolicy(
+                lockStateProvider = { locked },
+                shadeModeProvider = { mode },
+            )
         val qsEvent =
             PowerMenuEvent(
                 isWindowStateChanged = true,
@@ -83,8 +88,15 @@ class PowerMenuActionPolicyTest {
                 eventText = "Quick settings.",
             )
 
+        assertEquals(PowerMenuDecision.SHIELD_QUICK_SETTINGS, policy.evaluate(qsEvent))
+
+        mode = LockScreenShadeMode.BLOCK_SHADE
         assertEquals(PowerMenuDecision.DISMISS_QUICK_SETTINGS, policy.evaluate(qsEvent))
 
+        mode = LockScreenShadeMode.ALLOW_SHADE
+        assertEquals(PowerMenuDecision.ALLOW, policy.evaluate(qsEvent))
+
+        mode = LockScreenShadeMode.BLOCK_SHADE
         locked = false
         assertEquals(PowerMenuDecision.ALLOW, policy.evaluate(qsEvent))
 

@@ -131,9 +131,12 @@ class ManifestContractTest {
                         parser.getAttributeBooleanValue(
                             "http://schemas.android.com/apk/res/android",
                             "canRetrieveWindowContent",
-                            true,
+                            false,
                         )
-                    assertFalse("canRetrieveWindowContent must remain false", canRetrieve)
+                    assertTrue(
+                        "canRetrieveWindowContent must be true for auto-fit Quick Settings shielding",
+                        canRetrieve,
+                    )
                     val feedback =
                         parser.getAttributeIntValue(
                             "http://schemas.android.com/apk/res/android",

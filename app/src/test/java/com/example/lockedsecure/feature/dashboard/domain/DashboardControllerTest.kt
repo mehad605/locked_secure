@@ -1,5 +1,6 @@
 package com.example.lockedsecure.feature.dashboard.domain
 
+import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,5 +40,8 @@ class DashboardControllerTest {
             NavigationResult.Unavailable(SettingsTarget.DEVICE_ADMIN),
             controller.onAdminProtectionAction(),
         )
+        assertEquals(LockScreenShadeMode.SHIELD_TOGGLES, controller.loadShadeMode())
+        controller.onShadeModeSelected(LockScreenShadeMode.BLOCK_SHADE)
+        assertEquals(LockScreenShadeMode.BLOCK_SHADE, controller.loadShadeMode())
     }
 }

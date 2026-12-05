@@ -46,11 +46,11 @@ One clean matte-dark screen. Two clear status indicators. No menus, no clutter, 
   <img src="docs/assets/how-it-works.png" width="100%" alt="How LockedSecure intercepts the power menu while your screen is locked" />
 </p>
 
-- **Blocks the power menu & Quick Settings only when locked** — As soon as the system power dialog or an expanded Quick Settings / Control Center panel (where Airplane Mode, Wi-Fi, and Mobile Data live) opens while your lock screen is active, LockedSecure dismisses it automatically. When your phone is **unlocked**, everything works completely normally.
+- **Blocks the power menu & shields Quick Settings toggles only when locked** — As soon as the system power dialog opens while your lock screen is active, LockedSecure dismisses it automatically. For the notification tray, you can choose between **Shield Toggles** *(default — pull down and read notifications freely while an auto-fit guard bar locks Wi-Fi, Mobile Data, Sound/Vibrate/Silent, Airplane Mode, and Brightness until unlocked)*, **Block Tray** *(strict collapse)*, or **Allow** *(power menu only)*. When your phone is **unlocked**, everything works completely normally.
 - **Protects immediately after a reboot (Direct Boot)** — Marked `directBootAware="true"`, so even if a thief forces a hardware reboot, LockedSecure starts automatically on the encrypted lock screen *before* your PIN is entered once.
 - **Resists uninstallation & Safe Mode bypass** — Activating Device Administrator blocks casual uninstallation, and optional Device Owner mode blocks both `adb uninstall` and Safe Mode reboot (`DISALLOW_SAFE_BOOT`).
-- **Practically invisible on your phone** — Built without heavy UI frameworks or background polling. The entire signed universal APK is **~55 KB**, uses **0% idle CPU**, schedules **zero background jobs or alarms**, and runs strictly on system window events.
-- **100% Offline & Private** — Requests **zero internet permissions**, cannot read your screen content (`canRetrieveWindowContent="false"`), and collects zero analytics or personal data.
+- **Practically invisible on your phone** — Built without heavy UI frameworks or background polling. The entire signed universal APK is **~70 KB**, uses **0% idle CPU**, schedules **zero background jobs or alarms**, and runs strictly on system window events.
+- **100% Offline & Private** — Requests **zero internet permissions**, inspects `com.android.systemui` layout bounds strictly while locked to auto-fit the Quick-Toggle Shield (never inspecting user apps), and collects zero analytics or personal data.
 
 ---
 

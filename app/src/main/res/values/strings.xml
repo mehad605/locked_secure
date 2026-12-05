@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">LockedSecure</string>
-    <string name="accessibility_service_description">LockedSecure blocks the power menu when the screen is locked to prevent unauthorized phone shutdown by thieves.</string>
+    <string name="accessibility_service_description">LockedSecure blocks the power menu and shields Quick Settings toggles (Wi-Fi, Mobile Data, Sound, Airplane Mode) while the screen is locked. It inspects SystemUI layout bounds only while locked and has zero internet permission.</string>
     <string name="dashboard_title">LOCKEDSECURE</string>
     <string name="dashboard_subtitle">ANTI-THEFT SHIELD</string>
     <string name="status_shield_active">Shield Active</string>
@@ -19,4 +19,14 @@
     <string name="device_admin_add_explanation">Protects LockedSecure from deletion.</string>
     <string name="toast_accessibility_settings_unavailable">Could not open Accessibility settings</string>
     <string name="toast_admin_settings_unavailable">Could not open Device Admin settings</string>
+    <string name="shade_mode_section_title">LOCK-SCREEN NOTIFICATION TRAY</string>
+    <string name="shade_mode_shield_toggles">Shield Toggles</string>
+    <string name="shade_mode_block_shade">Block Tray</string>
+    <string name="shade_mode_allow_shade">Allow</string>
+    <string name="shade_mode_desc_shield">Pull down notifications freely; Wi-Fi, data, sound &amp; quick toggles stay locked until unlocked.</string>
+    <string name="shade_mode_desc_block">Immediately collapses the Quick Settings tray whenever opened while locked.</string>
+    <string name="shade_mode_desc_allow">Power menu blocking only; notification tray and quick toggles stay untouched.</string>
+    <string name="shield_overlay_title">Quick Toggles Locked</string>
+    <string name="shield_overlay_subtitle">Unlock phone to change · Swipe up to close</string>
+    <string name="shield_overlay_unlock_hint">Unlock phone to change Wi-Fi, data, or sound</string>
 </resources>

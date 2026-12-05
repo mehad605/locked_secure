@@ -33,18 +33,24 @@ class MainActivity : Activity() {
                 context = this,
                 onOpenAccessibility = { handleNavigation(activeController.onPowerBlockerAction()) },
                 onOpenAdmin = { handleNavigation(activeController.onAdminProtectionAction()) },
+                onSelectShadeMode = { mode ->
+                    activeController.onShadeModeSelected(mode)
+                    dashboardUi?.renderShadeMode(mode)
+                },
             )
         controller = activeController
         dashboardUi = ui
         setContentView(ui.rootView)
         configureEdgeToEdge()
         ui.render(activeController.loadStatus())
+        ui.renderShadeMode(activeController.loadShadeMode())
     }
 
     override fun onResume() {
         super.onResume()
         val activeController = controller ?: return
         dashboardUi?.render(activeController.loadStatus())
+        dashboardUi?.renderShadeMode(activeController.loadShadeMode())
     }
 
     override fun onDestroy() {

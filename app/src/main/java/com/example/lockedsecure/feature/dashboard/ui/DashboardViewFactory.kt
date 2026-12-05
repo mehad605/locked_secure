@@ -10,38 +10,46 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.example.lockedsecure.R
 import com.example.lockedsecure.feature.dashboard.domain.ProtectionStatus
+import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 
 /**
  * Factory creating the pure Android View implementation of [DashboardUi].
  *
- * Renders the exact matte-dark layout from `baseline-v1` with zero Jetpack Compose or AndroidX
+ * Renders the matte-dark dashboard layout with zero Jetpack Compose or AndroidX
  * dependencies, keeping APK size minimal and idle memory near the ART process floor.
  */
 object DashboardViewFactory {
     /**
-     * Builds a [DashboardUi] attached to [context] with click callbacks for both settings actions.
+     * Builds a [DashboardUi] attached to [context] with callbacks for settings and shade mode actions.
      */
     fun create(
         context: Context,
         onOpenAccessibility: () -> Unit,
         onOpenAdmin: () -> Unit,
-    ): DashboardUi = NativeDashboardUi(context, onOpenAccessibility, onOpenAdmin)
+        onSelectShadeMode: (LockScreenShadeMode) -> Unit = {},
+    ): DashboardUi = NativeDashboardUi(context, onOpenAccessibility, onOpenAdmin, onSelectShadeMode)
 }
 
 private class NativeDashboardUi(
     private val context: Context,
     onOpenAccessibility: () -> Unit,
     onOpenAdmin: () -> Unit,
+    onSelectShadeMode: (LockScreenShadeMode) -> Unit,
 ) : DashboardUi {
     private val shieldIcon = ShieldView(context)
     private val shieldHalo = DashboardComponents.buildShieldHalo(context, shieldIcon)
     private val shieldHeadline = DashboardComponents.buildHeadlineText(context)
     private val powerRow = DashboardComponents.buildStatusRow(context)
     private val adminRow = DashboardComponents.buildStatusRow(context)
+    private val shadeModeCard = ShadeModeCard(context, onSelectShadeMode)
     private val powerButton = DashboardComponents.buildActionButton(context, onOpenAccessibility)
     private val adminButton = DashboardComponents.buildActionButton(context, onOpenAdmin)
 
     override val rootView: View = buildRootScrollView()
+
+    override fun renderShadeMode(mode: LockScreenShadeMode) {
+        shadeModeCard.render(mode)
+    }
 
     override fun render(status: ProtectionStatus) {
         val tint =
@@ -116,12 +124,14 @@ private class NativeDashboardUi(
     }
 
     private fun buildShieldCardSection(): LinearLayout {
-        val verticalMargin = DashboardTheme.dp(context, 24f)
+        val verticalMargin = DashboardTheme.dp(context, 16f)
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = DashboardComponents.matchWidthParams()
             setPadding(0, verticalMargin, 0, verticalMargin)
             addView(buildShieldCard(), DashboardComponents.matchWidthParams())
+            addView(DashboardComponents.fixedSpacer(context, 14f))
+            addView(shadeModeCard.rootView, DashboardComponents.matchWidthParams())
         }
     }
 

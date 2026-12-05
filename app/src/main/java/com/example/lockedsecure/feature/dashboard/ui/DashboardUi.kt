@@ -2,6 +2,7 @@ package com.example.lockedsecure.feature.dashboard.ui
 
 import android.view.View
 import com.example.lockedsecure.feature.dashboard.domain.ProtectionStatus
+import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 
 /**
  * Public UI boundary for the LockedSecure dashboard screen.
@@ -15,4 +16,7 @@ interface DashboardUi {
 
     /** Renders the latest [status] snapshot onto the dashboard controls. */
     fun render(status: ProtectionStatus)
+
+    /** Renders the currently active [mode] on the lock-screen shade selector. */
+    fun renderShadeMode(mode: LockScreenShadeMode)
 }

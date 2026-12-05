@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-05
+
+### Added
+- **Auto-Fit Quick-Toggle Shield (`TYPE_ACCESSIBILITY_OVERLAY`):** Lets users pull down and read notifications freely on the lock screen while automatically fitting a frosted touch-blocking shield over Quick Settings toggles (Wi-Fi, Mobile Data, Ring/Vibrate/Silent, Airplane Mode, Location, Hotspot, Brightness) across Realme UI, MIUI, Infinix XOS, Samsung One UI, and AOSP — with swipe-up-to-close, instant hide on unlock/screen-off/PIN bouncer, and automatic collapse for full-screen Control Center panels.
+- **3-Mode Lock-Screen Notification Tray Selector:** Added a matte-dark dashboard selector (**Shield Toggles** default, **Block Tray**, **Allow**) backed by Direct-Boot-safe device-protected storage (`createDeviceProtectedStorageContext()`).
+- **Backup & Data Extraction Hardening:** Disabled Android cloud backups and device-to-device transfers (`allowBackup="false"`, `fullBackupContent="false"`, `data_extraction_rules.xml`) and isolated `debug` builds from the release signing config.
+
 ## [2.1.0] - 2026-11-28
 
 ### Added

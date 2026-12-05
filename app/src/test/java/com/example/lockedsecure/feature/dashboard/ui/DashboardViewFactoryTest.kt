@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import com.example.lockedsecure.feature.dashboard.domain.ProtectionStatus
+import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,6 +64,44 @@ class DashboardViewFactoryTest {
         buttons[1].performClick()
         assertEquals(1, accessibilityClicks)
         assertEquals(1, adminClicks)
+    }
+
+    @Test
+    fun rendersAndSelectsAllLockScreenShadeModes() {
+        val activity = Robolectric.buildActivity(Activity::class.java).create().get()
+        val selectedModes = mutableListOf<LockScreenShadeMode>()
+        val ui =
+            DashboardViewFactory.create(
+                context = activity,
+                onOpenAccessibility = {},
+                onOpenAdmin = {},
+                onSelectShadeMode = { selectedModes += it },
+            )
+
+        ui.renderShadeMode(LockScreenShadeMode.SHIELD_TOGGLES)
+        assertTrue(collectTexts(ui.rootView).contains("LOCK-SCREEN NOTIFICATION TRAY"))
+        assertTrue(collectTexts(ui.rootView).any { it.contains("Pull down notifications freely") })
+
+        findTextView(ui.rootView, "Block Tray")?.performClick()
+        findTextView(ui.rootView, "Allow")?.performClick()
+        assertEquals(
+            listOf(LockScreenShadeMode.BLOCK_SHADE, LockScreenShadeMode.ALLOW_SHADE),
+            selectedModes,
+        )
+    }
+
+    private fun findTextView(
+        root: View,
+        target: String,
+    ): TextView? {
+        var found: TextView? = if (root is TextView && root.text?.toString() == target) root else null
+        if (found == null && root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                found = findTextView(root.getChildAt(i), target)
+                if (found != null) break
+            }
+        }
+        return found
     }
 
     private fun collectTexts(root: View): Set<String> {
