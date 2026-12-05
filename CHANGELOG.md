@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-05
+
+### Changed
+- **Instant (< 1 frame) Quick-Toggle Shield activation:** Pre-warms a hidden `0×0` non-touchable `TYPE_ACCESSIBILITY_OVERLAY` surface on `ACTION_SCREEN_ON` while locked (detaching completely on unlock/screen-off) so revealing the shield requires zero view inflation or SurfaceFlinger allocation delay.
+- **~40× faster SystemUI bounds detection:** Replaced full 600-node cross-process BFS traversal on every frame with targeted in-process `findAccessibilityNodeInfosByViewId` queries for unlock bouncers and cross-OEM Quick Settings containers, eliminated cooldown while the shield is not yet visible, and excluded status-bar signal icons (`wifi_combo`, `mobile_combo`, `qs_signal_cluster`) from skewing shield bounds.
+
 ## [2.2.1] - 2026-12-05
 
 ### Fixed

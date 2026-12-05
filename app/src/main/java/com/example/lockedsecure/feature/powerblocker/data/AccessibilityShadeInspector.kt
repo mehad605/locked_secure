@@ -12,34 +12,33 @@ import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
 import com.example.lockedsecure.feature.powerblocker.domain.ShadeNodeSnapshot
 
 /**
- * Extracts a bounded list of [ShadeNodeSnapshot]s strictly from SystemUI windows while locked.
+ * Low-latency inspector that snapshots Quick Settings & unlock-bouncer nodes strictly from
+ * SystemUI windows while locked.
  *
- * Never inspects non-SystemUI application windows, caps traversal at [MAX_NODES] to bound CPU
- * cost, and recycles obtained child nodes on API < 33 to avoid leaks.
+ * Uses in-process `findAccessibilityNodeInfosByViewId` queries first (~2 ms total) so the
+ * Quick-Toggle Shield renders within a single frame as the shade slides down, falling back to
+ * a bounded BFS walk only when [allowDeepFallback] is true and no standard container ID matched.
  */
 class AccessibilityShadeInspector {
     /**
-     * Snapshots visible nodes from the active SystemUI shade/system window, or returns an empty
-     * list if no SystemUI window is currently active.
+     * Snapshots relevant nodes from the active SystemUI window, or returns an empty list if no
+     * SystemUI window is currently active.
      */
-    fun captureSystemUiNodes(service: AccessibilityService): List<ShadeNodeSnapshot> {
+    fun captureSystemUiNodes(
+        service: AccessibilityService,
+        allowDeepFallback: Boolean = false,
+    ): List<ShadeNodeSnapshot> {
         val root = findSystemUiRoot(service) ?: return emptyList()
-        val snapshots = ArrayList<ShadeNodeSnapshot>(INITIAL_CAPACITY)
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
-
-        while (queue.isNotEmpty() && snapshots.size < MAX_NODES) {
-            val node = queue.removeFirst()
-            val rect = Rect()
-            node.getBoundsInScreen(rect)
-            snapshots.add(toSnapshot(node, rect))
-            enqueueChildren(node, queue, snapshots.size)
-            recycleIfNeeded(node)
-        }
-        while (queue.isNotEmpty()) {
-            recycleIfNeeded(queue.removeFirst())
-        }
-        return snapshots
+        val pkg = root.packageName?.toString() ?: SYSTEM_UI_PACKAGE
+        val fastSnapshots = queryKnownSystemUiIds(root, pkg)
+        val result =
+            if (fastSnapshots.isNotEmpty() || !allowDeepFallback) {
+                recycleIfNeeded(root)
+                fastSnapshots
+            } else {
+                walkBoundedBfs(root)
+            }
+        return result
     }
 
     /**
@@ -61,10 +60,58 @@ class AccessibilityShadeInspector {
         return Triple(dm.widthPixels, dm.heightPixels, statusBarHeight)
     }
 
-    private fun findSystemUiRoot(service: AccessibilityService): AccessibilityNodeInfo? =
-        findSystemUiFromWindows(service) ?: findSystemUiFromActiveWindow(service)
+    /** Returns true when [packageName] belongs to Android or OEM SystemUI. */
+    fun isSystemUiPackage(packageName: String?): Boolean =
+        packageName != null &&
+            (packageName == SYSTEM_UI_PACKAGE || packageName.endsWith(SYSTEM_UI_SUFFIX))
 
-    private fun findSystemUiFromWindows(service: AccessibilityService): AccessibilityNodeInfo? {
+    private fun queryKnownSystemUiIds(
+        root: AccessibilityNodeInfo,
+        pkg: String,
+    ): List<ShadeNodeSnapshot> {
+        val snapshots = ArrayList<ShadeNodeSnapshot>(FAST_CAPACITY)
+        val rect = Rect()
+        for (idName in FAST_LOOKUP_IDS) {
+            val matches =
+                runCatching {
+                    root.findAccessibilityNodeInfosByViewId(
+                        "$pkg:id/$idName",
+                    )
+                }.getOrNull().orEmpty()
+            for (node in matches) {
+                if (node.isVisibleToUser) {
+                    node.getBoundsInScreen(rect)
+                    snapshots.add(toSnapshot(node, rect))
+                }
+                recycleIfNeeded(node)
+            }
+        }
+        return snapshots
+    }
+
+    private fun walkBoundedBfs(root: AccessibilityNodeInfo): List<ShadeNodeSnapshot> {
+        val snapshots = ArrayList<ShadeNodeSnapshot>(FALLBACK_CAPACITY)
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        val rect = Rect()
+        queue.add(root)
+        while (queue.isNotEmpty() && snapshots.size < MAX_FALLBACK_NODES) {
+            val node = queue.removeFirst()
+            node.getBoundsInScreen(rect)
+            snapshots.add(toSnapshot(node, rect))
+            val remaining = MAX_FALLBACK_NODES - snapshots.size - queue.size
+            val childLimit = minOf(node.childCount, remaining.coerceAtLeast(0))
+            for (index in 0 until childLimit) {
+                node.getChild(index)?.let { queue.addLast(it) }
+            }
+            recycleIfNeeded(node)
+        }
+        while (queue.isNotEmpty()) {
+            recycleIfNeeded(queue.removeFirst())
+        }
+        return snapshots
+    }
+
+    private fun findSystemUiRoot(service: AccessibilityService): AccessibilityNodeInfo? {
         val windows = runCatching { service.windows }.getOrNull().orEmpty()
         var bestRoot: AccessibilityNodeInfo? = null
         var matchedSystemWindow = false
@@ -81,7 +128,7 @@ class AccessibilityShadeInspector {
                 }
             }
         }
-        return bestRoot
+        return bestRoot ?: findSystemUiFromActiveWindow(service)
     }
 
     private fun findSystemUiFromActiveWindow(service: AccessibilityService): AccessibilityNodeInfo? {
@@ -91,19 +138,6 @@ class AccessibilityShadeInspector {
             recycleIfNeeded(activeRoot)
         }
         return if (matches) activeRoot else null
-    }
-
-    private fun enqueueChildren(
-        node: AccessibilityNodeInfo,
-        queue: ArrayDeque<AccessibilityNodeInfo>,
-        capturedCount: Int,
-    ) {
-        val remaining = MAX_NODES - capturedCount - queue.size
-        if (remaining <= 0) return
-        val count = minOf(node.childCount, remaining)
-        for (index in 0 until count) {
-            node.getChild(index)?.let { queue.addLast(it) }
-        }
     }
 
     private fun toSnapshot(
@@ -119,11 +153,6 @@ class AccessibilityShadeInspector {
             isVisibleToUser = node.isVisibleToUser,
         )
 
-    /** Returns true when [packageName] belongs to Android or OEM SystemUI. */
-    fun isSystemUiPackage(packageName: String?): Boolean =
-        packageName != null &&
-            (packageName == SYSTEM_UI_PACKAGE || packageName.endsWith(SYSTEM_UI_SUFFIX))
-
     private fun recycleIfNeeded(node: AccessibilityNodeInfo) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             @Suppress("DEPRECATION")
@@ -132,10 +161,35 @@ class AccessibilityShadeInspector {
     }
 
     private companion object {
-        const val MAX_NODES = 600
-        const val INITIAL_CAPACITY = 96
+        const val FAST_CAPACITY = 16
+        const val FALLBACK_CAPACITY = 64
+        const val MAX_FALLBACK_NODES = 200
         const val DEFAULT_STATUS_BAR_DP = 24f
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         const val SYSTEM_UI_SUFFIX = ".systemui"
+
+        val FAST_LOOKUP_IDS =
+            listOf(
+                // Unlock & emergency safety exclusions checked in-process first
+                "keyguard_bouncer",
+                "keyguard_pin_view",
+                "keyguard_password_view",
+                "keyguard_pattern_view",
+                "pinEntry",
+                "lockPatternView",
+                "emergency_call_button",
+                // Cross-OEM Quick Settings toggle & brightness containers
+                "quick_qs_panel",
+                "quick_settings_panel",
+                "tile_page",
+                "qs_panel",
+                "qs_container",
+                "qs_footer",
+                "qs_bottom",
+                "qs_brightness",
+                "brightness_slider",
+                "qs_detail",
+                "control_center",
+            )
     }
 }

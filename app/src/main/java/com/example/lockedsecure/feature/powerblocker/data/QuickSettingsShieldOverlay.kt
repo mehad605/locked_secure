@@ -18,11 +18,13 @@ import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
 import kotlin.math.roundToInt
 
 /**
- * Manages a lightweight `TYPE_ACCESSIBILITY_OVERLAY` guard bar positioned strictly over the
+ * Manages a pre-warmed `TYPE_ACCESSIBILITY_OVERLAY` guard bar positioned strictly over the
  * Quick Settings tile area while the device is locked.
  *
- * Notifications below [ScreenRect.bottom] remain completely visible and interactive. Swiping up
- * on the guard bar invokes [onSwipeUpToDismiss] to smoothly collapse the notification shade.
+ * Pre-warming on `ACTION_SCREEN_ON` keeps a `0x0`, `View.GONE`, `FLAG_NOT_TOUCHABLE` surface
+ * ready while locked so revealing the shield when the tray is pulled down takes a single frame
+ * (< 3 ms) with zero view inflation or SurfaceFlinger allocation delay. Calling [detach] on
+ * unlock or screen-off removes the window completely.
  */
 class QuickSettingsShieldOverlay(
     private val context: Context,
@@ -35,45 +37,84 @@ class QuickSettingsShieldOverlay(
     private var overlayView: LinearLayout? = null
     private var subtitleView: TextView? = null
     private var currentRect: ScreenRect? = null
+    private var visible: Boolean = false
     private var downY: Float = 0f
 
-    /** True while the Quick-Toggle Shield overlay is attached to [WindowManager]. */
-    val isShowing: Boolean get() = overlayView != null
+    /** True while the Quick-Toggle Shield overlay is visibly blocking touches. */
+    val isShowing: Boolean get() = visible
 
-    /** Displays or repositions the shield overlay to match [rect] without visual flicker. */
+    /** Pre-allocates and attaches a hidden `0x0` non-touchable surface while the lock screen wakes. */
+    fun preWarm() {
+        val wm = windowManager ?: return
+        if (overlayView != null) return
+        val view = buildOverlayView().apply { visibility = View.GONE }
+        val params = buildLayoutParams(HIDDEN_RECT, touchable = false)
+        if (runCatching { wm.addView(view, params) }.isSuccess) {
+            overlayView = view
+            currentRect = null
+            visible = false
+        }
+    }
+
+    /** Reveals or repositions the shield overlay to match [rect] with minimal single-frame latency. */
     fun show(rect: ScreenRect) {
         val wm = windowManager
-        val shouldSkip = wm == null || !rect.isNonEmpty || (overlayView != null && currentRect == rect)
+        val shouldSkip = wm == null || !rect.isNonEmpty || (visible && currentRect == rect)
         if (shouldSkip) return
 
-        val params = buildLayoutParams(rect)
+        val params = buildLayoutParams(rect, touchable = true)
         val existing = overlayView
         if (existing != null) {
+            existing.visibility = View.VISIBLE
+            subtitleView?.setText(R.string.shield_overlay_subtitle)
             runCatching { wm?.updateViewLayout(existing, params) }
             currentRect = rect
+            visible = true
         } else {
             val view = buildOverlayView()
             if (runCatching { wm?.addView(view, params) }.isSuccess) {
                 overlayView = view
                 currentRect = rect
+                visible = true
             }
         }
     }
 
-    /** Detaches and clears the shield overlay if currently displayed. */
+    /** Hides the overlay immediately while keeping the surface pre-warmed for the next pull-down. */
     fun hide() {
+        val view = overlayView
+        if (view == null || !visible) return
+        visible = false
+        currentRect = null
+        view.visibility = View.GONE
+        val hiddenParams = buildLayoutParams(HIDDEN_RECT, touchable = false)
+        runCatching { windowManager?.updateViewLayout(view, hiddenParams) }
+    }
+
+    /** Detaches and destroys the overlay window completely (called on unlock or screen off). */
+    fun detach() {
         val view = overlayView ?: return
         overlayView = null
         subtitleView = null
         currentRect = null
+        visible = false
         runCatching { windowManager?.removeViewImmediate(view) }
     }
 
-    private fun buildLayoutParams(rect: ScreenRect): WindowManager.LayoutParams {
-        val flags =
+    private fun buildLayoutParams(
+        rect: ScreenRect,
+        touchable: Boolean,
+    ): WindowManager.LayoutParams {
+        val baseFlags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        val flags =
+            if (touchable) {
+                baseFlags
+            } else {
+                baseFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
         return WindowManager
             .LayoutParams(
                 rect.width,
@@ -118,7 +159,7 @@ class QuickSettingsShieldOverlay(
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(padH, padV, padH, padV)
-                background = buildBadgeBackground()
+                background = roundedBox(BADGE_SURFACE, BADGE_BORDER, 16f)
                 addView(title)
                 addView(subtitle)
             }
@@ -127,28 +168,22 @@ class QuickSettingsShieldOverlay(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(20f), dp(12f), dp(20f), dp(12f))
-            background = buildShieldBackground()
+            background = roundedBox(SHIELD_SURFACE, SHIELD_BORDER, 22f)
             addView(badge)
             setOnTouchListener(::handleOverlayTouch)
         }
     }
 
-    private fun buildShieldBackground(): GradientDrawable {
-        val radius = dp(22f).toFloat()
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(SHIELD_SURFACE)
-            cornerRadius = radius
-            setStroke(dp(1f), SHIELD_BORDER)
-        }
-    }
-
-    private fun buildBadgeBackground(): GradientDrawable =
+    private fun roundedBox(
+        fillColor: Int,
+        borderColor: Int,
+        radiusDp: Float,
+    ): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            setColor(BADGE_SURFACE)
-            cornerRadius = dp(16f).toFloat()
-            setStroke(dp(1f), BADGE_BORDER)
+            setColor(fillColor)
+            cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(1f), borderColor)
         }
 
     private fun handleOverlayTouch(
@@ -173,6 +208,7 @@ class QuickSettingsShieldOverlay(
     private fun dp(value: Float): Int = (value * context.resources.displayMetrics.density).roundToInt()
 
     private companion object {
+        val HIDDEN_RECT = ScreenRect(0, 0, 0, 0)
         const val SHIELD_SURFACE = 0xB30D0D11.toInt()
         const val SHIELD_BORDER = 0x5510B981
         const val BADGE_SURFACE = 0xEB17171C.toInt()

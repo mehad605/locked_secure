@@ -24,7 +24,7 @@ import com.example.lockedsecure.feature.powerblocker.domain.ShieldLayoutResult
 
 /**
  * Direct-boot-aware accessibility service entry point that blocks the system power menu and
- * protects Quick Settings toggles while the keyguard is locked.
+ * instantly shields Quick Settings toggles while the keyguard is locked.
  *
  * Kept at `com.example.lockedsecure.PowerMenuBlockerService` to preserve manifest component
  * identity across app upgrades so users do not lose their enabled Accessibility Service state.
@@ -63,9 +63,19 @@ class PowerMenuBlockerService : AccessibilityService() {
                 context: Context?,
                 intent: Intent?,
             ) {
-                val action = intent?.action
-                if (action == Intent.ACTION_USER_PRESENT || action == Intent.ACTION_SCREEN_OFF) {
-                    shieldOverlay.hide()
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_ON -> {
+                        val shouldWarm =
+                            shadeModeStore.readMode() == LockScreenShadeMode.SHIELD_TOGGLES &&
+                                lockStateProvider.isDeviceLocked()
+                        if (shouldWarm) shieldOverlay.preWarm()
+                    }
+                    Intent.ACTION_USER_PRESENT,
+                    Intent.ACTION_SCREEN_OFF,
+                    -> {
+                        mainHandler.removeCallbacks(trailingSyncRunnable)
+                        shieldOverlay.detach()
+                    }
                 }
             }
         }
@@ -75,6 +85,7 @@ class PowerMenuBlockerService : AccessibilityService() {
         if (receiverRegistered) return
         val filter =
             IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
                 addAction(Intent.ACTION_SCREEN_OFF)
             }
@@ -84,6 +95,9 @@ class PowerMenuBlockerService : AccessibilityService() {
             registerReceiver(lockLifecycleReceiver, filter)
         }
         receiverRegistered = true
+        if (shadeModeStore.readMode() == LockScreenShadeMode.SHIELD_TOGGLES && lockStateProvider.isDeviceLocked()) {
+            shieldOverlay.preWarm()
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -93,13 +107,14 @@ class PowerMenuBlockerService : AccessibilityService() {
         } else if (type in SHIELD_UPDATE_EVENT_TYPES) {
             val pkg = event.packageName?.toString()
             if (shieldOverlay.isShowing || shadeInspector.isSystemUiPackage(pkg)) {
-                syncQuickSettingsShield(force = false)
+                syncQuickSettingsShield(force = !shieldOverlay.isShowing)
             }
         }
     }
 
     override fun onInterrupt() {
-        shieldOverlay.hide()
+        mainHandler.removeCallbacks(trailingSyncRunnable)
+        shieldOverlay.detach()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -130,22 +145,25 @@ class PowerMenuBlockerService : AccessibilityService() {
                 shieldOverlay.hide()
                 dismissQuickSettingsShade()
             }
-            PowerMenuDecision.SHIELD_QUICK_SETTINGS -> syncQuickSettingsShield(force = true)
+            PowerMenuDecision.SHIELD_QUICK_SETTINGS -> syncQuickSettingsShield(force = true, allowDeepFallback = true)
             PowerMenuDecision.ALLOW -> {
                 if (shieldOverlay.isShowing || shadeInspector.isSystemUiPackage(pkg)) {
-                    syncQuickSettingsShield(force = true)
+                    syncQuickSettingsShield(force = true, allowDeepFallback = false)
                 }
             }
         }
     }
 
-    private fun syncQuickSettingsShield(force: Boolean) {
+    private fun syncQuickSettingsShield(
+        force: Boolean,
+        allowDeepFallback: Boolean = false,
+    ) {
         val activeShieldMode =
             shadeModeStore.readMode() == LockScreenShadeMode.SHIELD_TOGGLES &&
                 lockStateProvider.isDeviceLocked()
         if (!activeShieldMode) {
             mainHandler.removeCallbacks(trailingSyncRunnable)
-            shieldOverlay.hide()
+            shieldOverlay.detach()
             return
         }
         val now = SystemClock.uptimeMillis()
@@ -158,7 +176,7 @@ class PowerMenuBlockerService : AccessibilityService() {
         lastInspectUptimeMs = now
 
         val (width, height, statusBarHeight) = shadeInspector.measureDisplay(this)
-        val nodes = shadeInspector.captureSystemUiNodes(this)
+        val nodes = shadeInspector.captureSystemUiNodes(this, allowDeepFallback = allowDeepFallback)
         when (val result = shieldCalculator.calculate(width, height, statusBarHeight, nodes)) {
             is ShieldLayoutResult.Show -> shieldOverlay.show(result.rect)
             ShieldLayoutResult.Hide -> shieldOverlay.hide()
@@ -179,7 +197,7 @@ class PowerMenuBlockerService : AccessibilityService() {
 
     private fun cleanupResources() {
         mainHandler.removeCallbacks(trailingSyncRunnable)
-        shieldOverlay.hide()
+        shieldOverlay.detach()
         if (receiverRegistered) {
             receiverRegistered = false
             runCatching { unregisterReceiver(lockLifecycleReceiver) }
@@ -187,7 +205,7 @@ class PowerMenuBlockerService : AccessibilityService() {
     }
 
     private companion object {
-        const val INSPECT_COOLDOWN_MS = 40L
+        const val INSPECT_COOLDOWN_MS = 16L
         val SHIELD_UPDATE_EVENT_TYPES =
             setOf(
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
