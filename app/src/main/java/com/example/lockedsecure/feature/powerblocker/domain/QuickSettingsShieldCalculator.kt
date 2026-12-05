@@ -33,10 +33,7 @@ sealed class ShieldLayoutResult {
     /** No Quick Settings toggles are exposed (or unlock/call UI is active); hide the shield. */
     data object Hide : ShieldLayoutResult()
 
-    /** Full-screen Control Center / QS panel with no notifications visible; collapse the shade. */
-    data object CollapseShade : ShieldLayoutResult()
-
-    /** Display or update the touch-blocking shield over [rect]. */
+    /** Display or update the translucent touch-blocking shield strictly over [rect]. */
     data class Show(
         val rect: ScreenRect,
     ) : ShieldLayoutResult()
@@ -58,6 +55,9 @@ fun interface QuickSettingsShieldCalculator {
 /**
  * Cross-OEM Quick Settings region calculator supporting AOSP, Realme UI / ColorOS, MIUI,
  * Infinix XOS, and Samsung One UI.
+ *
+ * Keeps the notification tray open and hugs only the interactive Quick Settings toggle region
+ * so notifications and clock headers stay visible while taps on toggles are blocked until unlocked.
  */
 internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalculator {
     override fun calculate(
@@ -77,29 +77,25 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
             } else {
                 collectQuickSettingsBounds(nodes, screenHeight, statusBarHeight)
             }
-        return resolveLayout(screenWidth, screenHeight, statusBarHeight, nodes, qsBounds)
+        return resolveLayout(screenWidth, screenHeight, statusBarHeight, qsBounds)
     }
 
     private fun resolveLayout(
         screenWidth: Int,
         screenHeight: Int,
         statusBarHeight: Int,
-        nodes: List<ShadeNodeSnapshot>,
         qsBounds: List<ScreenRect>,
     ): ShieldLayoutResult {
+        val minTop = qsBounds.minOfOrNull { it.top } ?: 0
         val maxBottom = qsBounds.maxOfOrNull { it.bottom } ?: 0
         val minRequiredBottom = statusBarHeight + (screenHeight * MIN_SHADE_HEIGHT_RATIO).toInt()
-        val hasNotificationsVisible = nodes.any { isVisibleNotificationList(it, screenHeight) }
-        val isFullScreenControlCenter =
-            !hasNotificationsVisible && maxBottom >= (screenHeight * FULL_SCREEN_QS_RATIO).toInt()
-        return when {
-            maxBottom <= minRequiredBottom -> ShieldLayoutResult.Hide
-            isFullScreenControlCenter -> ShieldLayoutResult.CollapseShade
-            else -> {
-                val maxAllowedBottom = (screenHeight * MAX_SHIELD_HEIGHT_RATIO).toInt()
-                val finalBottom = (maxBottom + BOTTOM_CUSHION_PX).coerceAtMost(maxAllowedBottom)
-                ShieldLayoutResult.Show(ScreenRect(0, 0, screenWidth, finalBottom))
-            }
+        val top = (minTop - TOP_CUSHION_PX).coerceAtLeast(statusBarHeight)
+        val maxAllowedBottom = (screenHeight * MAX_SHIELD_BOTTOM_RATIO).toInt()
+        val bottom = (maxBottom + BOTTOM_CUSHION_PX).coerceAtMost(maxAllowedBottom)
+        return if (maxBottom <= minRequiredBottom || bottom <= top) {
+            ShieldLayoutResult.Hide
+        } else {
+            ShieldLayoutResult.Show(ScreenRect(0, top, screenWidth, bottom))
         }
     }
 
@@ -139,18 +135,6 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
         return visibleOnScreen && UNLOCK_OR_CALL_TOKENS.any { token -> id.contains(token) || cls.contains(token) }
     }
 
-    private fun isVisibleNotificationList(
-        node: ShadeNodeSnapshot,
-        screenHeight: Int,
-    ): Boolean {
-        val tallEnough =
-            node.isVisibleToUser &&
-                node.bounds.isNonEmpty &&
-                node.bounds.height >= screenHeight / NOTIFICATION_MIN_DIVISOR
-        val id = localViewId(node.viewId)
-        return tallEnough && NOTIFICATION_LIST_TOKENS.any { token -> id.contains(token) }
-    }
-
     private fun isExcludedNode(node: ShadeNodeSnapshot): Boolean {
         val id = localViewId(node.viewId)
         return EXCLUDED_ID_TOKENS.any { token -> id.contains(token) }
@@ -183,11 +167,10 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
 
     private companion object {
         const val MIN_SHADE_HEIGHT_RATIO = 0.06f
-        const val FULL_SCREEN_QS_RATIO = 0.80f
-        const val MAX_SHIELD_HEIGHT_RATIO = 0.90f
+        const val MAX_SHIELD_BOTTOM_RATIO = 0.92f
         const val FULL_WRAPPER_RATIO = 0.90f
+        const val TOP_CUSHION_PX = 8
         const val BOTTOM_CUSHION_PX = 12
-        const val NOTIFICATION_MIN_DIVISOR = 8
         const val TILE_MAX_DIVISOR = 3
 
         val UNLOCK_OR_CALL_TOKENS =
@@ -206,16 +189,12 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
                 "incall",
             )
 
-        val NOTIFICATION_LIST_TOKENS =
-            listOf(
-                "notification_stack_scroller",
-                "notification_list",
-                "notifications_container",
-            )
-
         val EXCLUDED_ID_TOKENS =
             listOf(
                 "qs_frame",
+                "quick_settings_container",
+                "expanded_qs_scroll_view",
+                "qs_expand",
                 "notification_stack_scroller",
                 "notification_panel",
                 "notification_shade",
@@ -230,17 +209,13 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
             listOf(
                 "quick_qs_panel",
                 "quick_settings_panel",
-                "quick_settings_container",
                 "quick_settings_background",
                 "qs_container",
                 "qs_panel",
-                "qs_header",
-                "quick_status_bar_header",
                 "qs_pager",
                 "tile_page",
                 "qs_footer",
                 "qs_bottom",
-                "qs_expand",
                 "qs_detail",
                 "qs_brightness",
                 "brightness_slider",

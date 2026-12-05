@@ -39,22 +39,24 @@ class QuickSettingsShieldCalculatorTest {
             )
 
         val result = calculator.calculate(screenW, screenH, statusBarH, firstPullShade)
-        assertEquals(ShieldLayoutResult.Show(ScreenRect(0, 0, screenW, 392)), result)
+        assertEquals(ShieldLayoutResult.Show(ScreenRect(0, 64, screenW, 392)), result)
     }
 
     @Test
-    fun expandsShieldAutomaticallyWhenQuickSettingsPulledDownFurther() {
-        val expandedShade =
+    fun shieldsRealmeExpandedTogglesWithoutCollapsingTrayOrCoveringTopClock() {
+        val realmeExpandedShade =
             listOf(
                 node(id = "com.android.systemui:id/qs_frame", bounds = rect(0, 1536)),
+                node(id = "com.android.systemui:id/quick_settings_container", bounds = rect(0, 1421)),
+                node(id = "com.android.systemui:id/qs_expand", bounds = rect(0, 425)),
+                node(id = "com.android.systemui:id/qs_footer", bounds = rect(425, 589)),
                 node(id = "com.android.systemui:id/quick_settings_panel", bounds = rect(589, 1277)),
                 node(id = "com.android.systemui:id/qs_bottom", bounds = rect(1277, 1421)),
                 node(id = "com.android.systemui:id/brightness_slider", bounds = rect(1301, 1381)),
-                node(id = "com.android.systemui:id/notification_stack_scroller", bounds = rect(0, 1440)),
             )
 
-        val result = calculator.calculate(screenW, screenH, statusBarH, expandedShade)
-        assertEquals(ShieldLayoutResult.Show(ScreenRect(0, 0, screenW, 1433)), result)
+        val result = calculator.calculate(screenW, screenH, statusBarH, realmeExpandedShade)
+        assertEquals(ShieldLayoutResult.Show(ScreenRect(0, 417, screenW, 1433)), result)
     }
 
     @Test
@@ -74,18 +76,18 @@ class QuickSettingsShieldCalculatorTest {
     }
 
     @Test
-    fun collapsesFullScreenControlCenterWhenNoNotificationsAreVisible() {
+    fun shieldsFullScreenControlCenterWhileKeepingTrayOpen() {
         val miuiControlCenter =
             listOf(
                 node(
                     id = "com.android.systemui:id/control_center",
                     cls = "com.android.systemui.controlcenter.ControlCenterPanel",
-                    bounds = rect(0, 1480),
+                    bounds = rect(80, 1480),
                 ),
             )
 
         assertEquals(
-            ShieldLayoutResult.CollapseShade,
+            ShieldLayoutResult.Show(ScreenRect(0, 72, screenW, 1472)),
             calculator.calculate(screenW, screenH, statusBarH, miuiControlCenter),
         )
     }
@@ -116,7 +118,7 @@ class QuickSettingsShieldCalculatorTest {
 
         val result = calculator.calculate(screenW, screenH, statusBarH, oemTiles)
         assertTrue(result is ShieldLayoutResult.Show)
-        assertEquals(ScreenRect(0, 0, screenW, 412), (result as ShieldLayoutResult.Show).rect)
+        assertEquals(ScreenRect(0, 92, screenW, 412), (result as ShieldLayoutResult.Show).rect)
     }
 
     private fun rect(

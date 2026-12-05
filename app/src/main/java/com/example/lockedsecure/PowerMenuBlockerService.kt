@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import com.example.lockedsecure.app.LockedSecureApp
@@ -52,6 +54,8 @@ class PowerMenuBlockerService : AccessibilityService() {
 
     private var receiverRegistered: Boolean = false
     private var lastInspectUptimeMs: Long = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val trailingSyncRunnable = Runnable { syncQuickSettingsShield(force = true) }
 
     private val lockLifecycleReceiver =
         object : BroadcastReceiver() {
@@ -140,21 +144,23 @@ class PowerMenuBlockerService : AccessibilityService() {
             shadeModeStore.readMode() == LockScreenShadeMode.SHIELD_TOGGLES &&
                 lockStateProvider.isDeviceLocked()
         if (!activeShieldMode) {
+            mainHandler.removeCallbacks(trailingSyncRunnable)
             shieldOverlay.hide()
             return
         }
         val now = SystemClock.uptimeMillis()
-        if (!force && now - lastInspectUptimeMs < INSPECT_COOLDOWN_MS) return
+        if (!force && now - lastInspectUptimeMs < INSPECT_COOLDOWN_MS) {
+            mainHandler.removeCallbacks(trailingSyncRunnable)
+            mainHandler.postDelayed(trailingSyncRunnable, INSPECT_COOLDOWN_MS)
+            return
+        }
+        mainHandler.removeCallbacks(trailingSyncRunnable)
         lastInspectUptimeMs = now
 
         val (width, height, statusBarHeight) = shadeInspector.measureDisplay(this)
         val nodes = shadeInspector.captureSystemUiNodes(this)
         when (val result = shieldCalculator.calculate(width, height, statusBarHeight, nodes)) {
             is ShieldLayoutResult.Show -> shieldOverlay.show(result.rect)
-            ShieldLayoutResult.CollapseShade -> {
-                shieldOverlay.hide()
-                dismissQuickSettingsShade()
-            }
             ShieldLayoutResult.Hide -> shieldOverlay.hide()
         }
     }
@@ -172,6 +178,7 @@ class PowerMenuBlockerService : AccessibilityService() {
     }
 
     private fun cleanupResources() {
+        mainHandler.removeCallbacks(trailingSyncRunnable)
         shieldOverlay.hide()
         if (receiverRegistered) {
             receiverRegistered = false

@@ -132,8 +132,8 @@ class AccessibilityShadeInspector {
     }
 
     private companion object {
-        const val MAX_NODES = 250
-        const val INITIAL_CAPACITY = 64
+        const val MAX_NODES = 600
+        const val INITIAL_CAPACITY = 96
         const val DEFAULT_STATUS_BAR_DP = 24f
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         const val SYSTEM_UI_SUFFIX = ".systemui"

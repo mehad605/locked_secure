@@ -93,13 +93,13 @@ class QuickSettingsShieldOverlay(
     }
 
     private fun buildOverlayView(): LinearLayout {
-        val horizontalPad = dp(20f)
-        val bottomPad = dp(14f)
+        val padH = dp(18f)
+        val padV = dp(12f)
         val title =
             TextView(context).apply {
                 setText(R.string.shield_overlay_title)
                 setTextColor(TEXT_PRIMARY)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
             }
@@ -107,19 +107,28 @@ class QuickSettingsShieldOverlay(
             TextView(context).apply {
                 setText(R.string.shield_overlay_subtitle)
                 setTextColor(TEXT_SECONDARY)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 gravity = Gravity.CENTER
             }
         subtitleView = subtitle
 
+        val badge =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(padH, padV, padH, padV)
+                background = buildBadgeBackground()
+                addView(title)
+                addView(subtitle)
+            }
+
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            setPadding(horizontalPad, dp(24f), horizontalPad, bottomPad)
+            gravity = Gravity.CENTER
+            setPadding(dp(20f), dp(12f), dp(20f), dp(12f))
             background = buildShieldBackground()
-            addView(title)
-            addView(subtitle)
+            addView(badge)
             setOnTouchListener(::handleOverlayTouch)
         }
     }
@@ -129,10 +138,18 @@ class QuickSettingsShieldOverlay(
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             setColor(SHIELD_SURFACE)
-            cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, radius, radius, radius, radius)
+            cornerRadius = radius
             setStroke(dp(1f), SHIELD_BORDER)
         }
     }
+
+    private fun buildBadgeBackground(): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(BADGE_SURFACE)
+            cornerRadius = dp(16f).toFloat()
+            setStroke(dp(1f), BADGE_BORDER)
+        }
 
     private fun handleOverlayTouch(
         view: View,
@@ -156,8 +173,10 @@ class QuickSettingsShieldOverlay(
     private fun dp(value: Float): Int = (value * context.resources.displayMetrics.density).roundToInt()
 
     private companion object {
-        const val SHIELD_SURFACE = 0xE6101116.toInt()
-        const val SHIELD_BORDER = 0xFF2B2E3B.toInt()
+        const val SHIELD_SURFACE = 0xB30D0D11.toInt()
+        const val SHIELD_BORDER = 0x5510B981
+        const val BADGE_SURFACE = 0xEB17171C.toInt()
+        const val BADGE_BORDER = 0xFF2B2E3B.toInt()
         const val TEXT_PRIMARY = 0xFFF4F4F5.toInt()
         const val TEXT_SECONDARY = 0xFFA1A1AA.toInt()
         const val SWIPE_UP_MULTIPLIER = 3

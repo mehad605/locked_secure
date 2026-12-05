@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-05
+
+### Fixed
+- **Keep notification tray open in `Shield Toggles` mode:** Removed automatic shade-collapse fallback from `Shield Toggles` mode so pulling down the lock-screen notification tray or expanded Quick Settings drawer always stays open while hugging only the interactive toggle/brightness region with a translucent frosted shield (leaving the top clock and notifications visible and scrollable).
+- **Trailing-edge animation sync & larger SystemUI node cap:** Added trailing-edge debounce in `PowerMenuBlockerService` so smooth swipe-up close animations never leave a stale shield, and increased `AccessibilityShadeInspector` node budget from `250` to `600`.
+
 ## [2.2.0] - 2026-12-05
 
 ### Added
