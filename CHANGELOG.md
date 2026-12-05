@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-05
+
+### Fixed
+- **Realme UI / ColorOS `Shield Toggles` tray opening:** Automatically falls back from `GLOBAL_ACTION_NOTIFICATIONS` to `GLOBAL_ACTION_QUICK_SETTINGS` when an OEM ignores `GLOBAL_ACTION_NOTIFICATIONS` on the lock screen (while keeping the 0 ms toggle shield armed across the transition and remembering the device's preferred action for instant subsequent pulls).
+
 ## [2.3.0] - 2026-12-05
 
 ### Added

@@ -60,6 +60,8 @@ class PowerMenuBlockerService : AccessibilityService() {
     }
 
     private var receiverRegistered: Boolean = false
+    private var preferQuickSettingsAction: Boolean = false
+    private var canFallbackToQuickSettings: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private val settleRefineRunnable = Runnable { refineQuickSettingsShield(allowDeepFallback = true) }
 
@@ -106,7 +108,7 @@ class PowerMenuBlockerService : AccessibilityService() {
                     lockStateProvider.isDeviceLocked()
             if (!activeGuard) {
                 detachAllOverlays()
-            } else if (shieldOverlay.isShowing) {
+            } else if (shieldOverlay.isShowing && !canFallbackToQuickSettings) {
                 refineQuickSettingsShield(allowDeepFallback = false)
             }
         }
@@ -148,7 +150,7 @@ class PowerMenuBlockerService : AccessibilityService() {
             PowerMenuDecision.SHIELD_QUICK_SETTINGS -> refineQuickSettingsShield(allowDeepFallback = true)
             PowerMenuDecision.ALLOW -> {
                 syncStatusBarGuard()
-                if (shieldOverlay.isShowing) {
+                if (shieldOverlay.isShowing && !canFallbackToQuickSettings) {
                     refineQuickSettingsShield(allowDeepFallback = false)
                 }
             }
@@ -167,11 +169,15 @@ class PowerMenuBlockerService : AccessibilityService() {
             val initialRect =
                 shadeModeStore.readCachedShieldRect(displayKey)
                     ?: ScreenRect(0, statusBarHeight, width, (height * DEFAULT_TOGGLE_BAND_RATIO).toInt())
-            // Arm the toggle shield BEFORE SystemUI begins opening the tray (true 0 ms protection).
+            // Arm the toggle shield BEFORE SystemUI opens the tray (true 0 ms protection).
             shieldOverlay.show(initialRect)
-            performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            val action =
+                if (preferQuickSettingsAction) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS
+            canFallbackToQuickSettings = !preferQuickSettingsAction
+            performGlobalAction(action)
             mainHandler.removeCallbacks(settleRefineRunnable)
-            mainHandler.postDelayed(settleRefineRunnable, SETTLE_REFINE_DELAY_MS)
+            val delay = if (preferQuickSettingsAction) QS_SETTLE_DELAY_MS else NOTIF_SETTLE_DELAY_MS
+            mainHandler.postDelayed(settleRefineRunnable, delay)
         }
     }
 
@@ -199,14 +205,28 @@ class PowerMenuBlockerService : AccessibilityService() {
         val nodes = shadeInspector.captureSystemUiNodes(this, allowDeepFallback = allowDeepFallback)
         when (val result = shieldCalculator.calculate(width, height, statusBarHeight, nodes)) {
             is ShieldLayoutResult.Show -> {
+                canFallbackToQuickSettings = false
                 shadeModeStore.writeCachedShieldRect("${width}x$height", result.rect)
                 shieldOverlay.show(result.rect)
             }
-            ShieldLayoutResult.Hide -> shieldOverlay.hide()
+            ShieldLayoutResult.Hide -> {
+                if (canFallbackToQuickSettings) {
+                    // OEM ignored GLOBAL_ACTION_NOTIFICATIONS on keyguard (e.g., Realme UI 2.0);
+                    // keep shield armed at 0 ms and fall back to GLOBAL_ACTION_QUICK_SETTINGS.
+                    canFallbackToQuickSettings = false
+                    preferQuickSettingsAction = true
+                    performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+                    mainHandler.removeCallbacks(settleRefineRunnable)
+                    mainHandler.postDelayed(settleRefineRunnable, QS_SETTLE_DELAY_MS)
+                } else {
+                    shieldOverlay.hide()
+                }
+            }
         }
     }
 
     private fun detachAllOverlays() {
+        canFallbackToQuickSettings = false
         mainHandler.removeCallbacks(settleRefineRunnable)
         statusBarGuard.detach()
         shieldOverlay.detach()
@@ -214,6 +234,7 @@ class PowerMenuBlockerService : AccessibilityService() {
 
     private companion object {
         const val DEFAULT_TOGGLE_BAND_RATIO = 0.42f
-        const val SETTLE_REFINE_DELAY_MS = 260L
+        const val NOTIF_SETTLE_DELAY_MS = 220L
+        const val QS_SETTLE_DELAY_MS = 500L
     }
 }

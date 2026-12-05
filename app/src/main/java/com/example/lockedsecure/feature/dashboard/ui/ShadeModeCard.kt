@@ -93,7 +93,8 @@ internal class ShadeModeCard(
             layoutParams = LinearLayout.LayoutParams(0, DashboardTheme.dp(context, 40f), 1f)
             gravity = Gravity.CENTER
             setText(labelRes)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            maxLines = 1
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             isClickable = true
             isFocusable = true
