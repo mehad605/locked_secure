@@ -78,14 +78,19 @@ class DashboardViewFactoryTest {
                 onSelectShadeMode = { selectedModes += it },
             )
 
-        ui.renderShadeMode(LockScreenShadeMode.SHIELD_TOGGLES)
-        assertTrue(collectTexts(ui.rootView).contains("LOCK-SCREEN NOTIFICATION TRAY"))
-        assertTrue(collectTexts(ui.rootView).any { it.contains("Pull down notifications freely") })
+        ui.renderShadeMode(LockScreenShadeMode.ALLOW_SHADE)
+        assertTrue(collectTexts(ui.rootView).contains("LOCK-SCREEN TRAY GUARD (OPTIONAL)"))
+        assertTrue(collectTexts(ui.rootView).any { it.contains("Power menu blocking only") })
 
+        findTextView(ui.rootView, "Shield Toggles")?.performClick()
         findTextView(ui.rootView, "Block Tray")?.performClick()
-        findTextView(ui.rootView, "Allow")?.performClick()
+        findTextView(ui.rootView, "Off")?.performClick()
         assertEquals(
-            listOf(LockScreenShadeMode.BLOCK_SHADE, LockScreenShadeMode.ALLOW_SHADE),
+            listOf(
+                LockScreenShadeMode.SHIELD_TOGGLES,
+                LockScreenShadeMode.BLOCK_SHADE,
+                LockScreenShadeMode.ALLOW_SHADE,
+            ),
             selectedModes,
         )
     }

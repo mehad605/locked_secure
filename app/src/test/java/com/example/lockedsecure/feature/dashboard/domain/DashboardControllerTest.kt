@@ -40,6 +40,8 @@ class DashboardControllerTest {
             NavigationResult.Unavailable(SettingsTarget.DEVICE_ADMIN),
             controller.onAdminProtectionAction(),
         )
+        assertEquals(LockScreenShadeMode.ALLOW_SHADE, controller.loadShadeMode())
+        controller.onShadeModeSelected(LockScreenShadeMode.SHIELD_TOGGLES)
         assertEquals(LockScreenShadeMode.SHIELD_TOGGLES, controller.loadShadeMode())
         controller.onShadeModeSelected(LockScreenShadeMode.BLOCK_SHADE)
         assertEquals(LockScreenShadeMode.BLOCK_SHADE, controller.loadShadeMode())

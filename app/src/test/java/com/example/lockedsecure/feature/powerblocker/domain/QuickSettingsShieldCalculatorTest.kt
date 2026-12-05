@@ -93,6 +93,19 @@ class QuickSettingsShieldCalculatorTest {
     }
 
     @Test
+    fun shieldsEvenSmallEarlyQuickSettingsNodesBelowStatusBar() {
+        val earlySlideNode =
+            listOf(
+                node(id = "com.android.systemui:id/quick_qs_panel", bounds = rect(64, 110)),
+            )
+
+        assertEquals(
+            ShieldLayoutResult.Show(ScreenRect(0, 64, screenW, 122)),
+            calculator.calculate(screenW, screenH, statusBarH, earlySlideNode),
+        )
+    }
+
+    @Test
     fun hidesImmediatelyWhenUnlockBouncerOrEmergencyCallIsVisible() {
         val bouncerVisible =
             listOf(

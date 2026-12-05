@@ -77,11 +77,11 @@ internal class ShadeModeCard(
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = DashboardComponents.matchWidthParams()
+            addView(allowPill)
+            addView(Space(context).apply { layoutParams = LinearLayout.LayoutParams(gap, 1) })
             addView(shieldPill)
             addView(Space(context).apply { layoutParams = LinearLayout.LayoutParams(gap, 1) })
             addView(blockPill)
-            addView(Space(context).apply { layoutParams = LinearLayout.LayoutParams(gap, 1) })
-            addView(allowPill)
         }
     }
 

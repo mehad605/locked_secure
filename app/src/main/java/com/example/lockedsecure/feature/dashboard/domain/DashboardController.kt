@@ -42,7 +42,7 @@ class DashboardController(
 }
 
 private class InMemoryShadeModeStore : LockScreenShadeModeStore {
-    private var current: LockScreenShadeMode = LockScreenShadeMode.SHIELD_TOGGLES
+    private var current: LockScreenShadeMode = LockScreenShadeMode.ALLOW_SHADE
 
     override fun readMode(): LockScreenShadeMode = current
 

@@ -39,7 +39,7 @@ internal class DefaultPowerMenuActionPolicy(
     private val detector: PowerMenuDetector,
     private val lockStateProvider: LockStateProvider,
     private val quickSettingsDetector: QuickSettingsDetector = DefaultQuickSettingsDetector(),
-    private val shadeModeProvider: () -> LockScreenShadeMode = { LockScreenShadeMode.SHIELD_TOGGLES },
+    private val shadeModeProvider: () -> LockScreenShadeMode = { LockScreenShadeMode.ALLOW_SHADE },
 ) : PowerMenuActionPolicy {
     override fun evaluate(event: PowerMenuEvent): PowerMenuDecision {
         val candidateDecision =
@@ -75,7 +75,7 @@ object PowerBlockerFactory {
         lockStateProvider: LockStateProvider,
         detector: PowerMenuDetector = DefaultPowerMenuDetector(),
         quickSettingsDetector: QuickSettingsDetector = DefaultQuickSettingsDetector(),
-        shadeModeProvider: () -> LockScreenShadeMode = { LockScreenShadeMode.SHIELD_TOGGLES },
+        shadeModeProvider: () -> LockScreenShadeMode = { LockScreenShadeMode.ALLOW_SHADE },
     ): PowerMenuActionPolicy =
         DefaultPowerMenuActionPolicy(
             detector = detector,

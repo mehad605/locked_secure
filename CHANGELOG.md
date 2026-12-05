@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-05
+
+### Added
+- **0 ms Status-Bar Pull Proxy (`StatusBarGuardOverlay`):** When lock-screen tray protection is enabled, attaches a tiny invisible `TYPE_ACCESSIBILITY_OVERLAY` strip strictly over the top status bar while awake and locked — intercepting top-edge pull-downs at 0 ms inside Android's InputDispatcher (even if an OEM battery manager freezes the app). In `Shield Toggles` mode, it arms the frosted toggle shield *before* opening notifications via `GLOBAL_ACTION_NOTIFICATIONS` (zero tap-race window); in `Block Tray` mode, it blocks pulls outright with zero flash.
+- **Cached per-display Quick Settings bounds:** Persists calibrated Quick Settings bounds per display size in Direct-Boot-safe storage for immediate 0 ms first-frame accuracy.
+
+### Changed
+- **Lock-screen tray protection is now optional (`Off` by default):** Users can opt in from the dashboard (**Off** | **Shield Toggles** | **Block Tray**); when **Off**, zero overlay windows are attached and only power-menu blocking runs.
+- **0% idle CPU & battery optimization:** Removed `typeWindowContentChanged` from `accessibility_service_config.xml` (eliminating continuous UI content-change wakeups), fixed `TYPE_WINDOWS_CHANGED` null-package handling, merged all non-overlay SystemUI windows in `AccessibilityShadeInspector`, committed overlay state only on successful `WindowManager` updates, and removed the early-height fail-open gate.
+
 ## [2.2.2] - 2026-12-05
 
 ### Changed

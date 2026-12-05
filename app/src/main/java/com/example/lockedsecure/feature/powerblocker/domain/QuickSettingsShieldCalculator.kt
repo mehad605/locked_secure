@@ -88,11 +88,10 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
     ): ShieldLayoutResult {
         val minTop = qsBounds.minOfOrNull { it.top } ?: 0
         val maxBottom = qsBounds.maxOfOrNull { it.bottom } ?: 0
-        val minRequiredBottom = statusBarHeight + (screenHeight * MIN_SHADE_HEIGHT_RATIO).toInt()
         val top = (minTop - TOP_CUSHION_PX).coerceAtLeast(statusBarHeight)
         val maxAllowedBottom = (screenHeight * MAX_SHIELD_BOTTOM_RATIO).toInt()
         val bottom = (maxBottom + BOTTOM_CUSHION_PX).coerceAtMost(maxAllowedBottom)
-        return if (maxBottom <= minRequiredBottom || bottom <= top) {
+        return if (maxBottom <= statusBarHeight || bottom <= top) {
             ShieldLayoutResult.Hide
         } else {
             ShieldLayoutResult.Show(ScreenRect(0, top, screenWidth, bottom))
@@ -166,7 +165,6 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
     }
 
     private companion object {
-        const val MIN_SHADE_HEIGHT_RATIO = 0.06f
         const val MAX_SHIELD_BOTTOM_RATIO = 0.92f
         const val FULL_WRAPPER_RATIO = 0.90f
         const val TOP_CUSHION_PX = 8

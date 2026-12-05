@@ -18,13 +18,12 @@ import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
 import kotlin.math.roundToInt
 
 /**
- * Manages a pre-warmed `TYPE_ACCESSIBILITY_OVERLAY` guard bar positioned strictly over the
- * Quick Settings tile area while the device is locked.
+ * Manages the frosted `TYPE_ACCESSIBILITY_OVERLAY` guard positioned strictly over the Quick
+ * Settings toggle area while the lock-screen notification tray is open.
  *
- * Pre-warming on `ACTION_SCREEN_ON` keeps a `0x0`, `View.GONE`, `FLAG_NOT_TOUCHABLE` surface
- * ready while locked so revealing the shield when the tray is pulled down takes a single frame
- * (< 3 ms) with zero view inflation or SurfaceFlinger allocation delay. Calling [detach] on
- * unlock or screen-off removes the window completely.
+ * Commits internal visibility state only after successful [WindowManager] calls so a failed
+ * update never leaves a stale "showing" flag. Explicit `FLAG_NOT_TOUCH_MODAL` guarantees touches
+ * outside [ScreenRect] (such as notifications below the toggles) always pass straight through.
  */
 class QuickSettingsShieldOverlay(
     private val context: Context,
@@ -43,20 +42,7 @@ class QuickSettingsShieldOverlay(
     /** True while the Quick-Toggle Shield overlay is visibly blocking touches. */
     val isShowing: Boolean get() = visible
 
-    /** Pre-allocates and attaches a hidden `0x0` non-touchable surface while the lock screen wakes. */
-    fun preWarm() {
-        val wm = windowManager ?: return
-        if (overlayView != null) return
-        val view = buildOverlayView().apply { visibility = View.GONE }
-        val params = buildLayoutParams(HIDDEN_RECT, touchable = false)
-        if (runCatching { wm.addView(view, params) }.isSuccess) {
-            overlayView = view
-            currentRect = null
-            visible = false
-        }
-    }
-
-    /** Reveals or repositions the shield overlay to match [rect] with minimal single-frame latency. */
+    /** Shows or repositions the shield overlay over [rect], committing state only on WMS success. */
     fun show(rect: ScreenRect) {
         val wm = windowManager
         val shouldSkip = wm == null || !rect.isNonEmpty || (visible && currentRect == rect)
@@ -66,10 +52,11 @@ class QuickSettingsShieldOverlay(
         val existing = overlayView
         if (existing != null) {
             existing.visibility = View.VISIBLE
-            subtitleView?.setText(R.string.shield_overlay_subtitle)
-            runCatching { wm?.updateViewLayout(existing, params) }
-            currentRect = rect
-            visible = true
+            if (!visible) subtitleView?.setText(R.string.shield_overlay_subtitle)
+            if (runCatching { wm?.updateViewLayout(existing, params) }.isSuccess) {
+                currentRect = rect
+                visible = true
+            }
         } else {
             val view = buildOverlayView()
             if (runCatching { wm?.addView(view, params) }.isSuccess) {
@@ -80,18 +67,21 @@ class QuickSettingsShieldOverlay(
         }
     }
 
-    /** Hides the overlay immediately while keeping the surface pre-warmed for the next pull-down. */
+    /** Hides the overlay immediately while keeping the view ready for subsequent tray pulls. */
     fun hide() {
         val view = overlayView
         if (view == null || !visible) return
-        visible = false
-        currentRect = null
-        view.visibility = View.GONE
         val hiddenParams = buildLayoutParams(HIDDEN_RECT, touchable = false)
-        runCatching { windowManager?.updateViewLayout(view, hiddenParams) }
+        view.visibility = View.GONE
+        if (runCatching { windowManager?.updateViewLayout(view, hiddenParams) }.isSuccess) {
+            visible = false
+            currentRect = null
+        } else {
+            detach()
+        }
     }
 
-    /** Detaches and destroys the overlay window completely (called on unlock or screen off). */
+    /** Detaches and destroys the overlay window completely (called on unlock, screen off, or Off mode). */
     fun detach() {
         val view = overlayView ?: return
         overlayView = null
@@ -107,6 +97,7 @@ class QuickSettingsShieldOverlay(
     ): WindowManager.LayoutParams {
         val baseFlags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         val flags =
