@@ -70,21 +70,26 @@ class DashboardViewFactoryTest {
     fun rendersAndSelectsAllLockScreenShadeModes() {
         val activity = Robolectric.buildActivity(Activity::class.java).create().get()
         val selectedModes = mutableListOf<LockScreenShadeMode>()
+        val volumeFloorToggles = mutableListOf<Boolean>()
         val ui =
             DashboardViewFactory.create(
                 context = activity,
                 onOpenAccessibility = {},
                 onOpenAdmin = {},
                 onSelectShadeMode = { selectedModes += it },
+                onToggleVolumeFloor = { volumeFloorToggles += it },
             )
 
         ui.renderShadeMode(LockScreenShadeMode.ALLOW_SHADE)
-        assertTrue(collectTexts(ui.rootView).contains("LOCK-SCREEN TRAY GUARD (OPTIONAL)"))
-        assertTrue(collectTexts(ui.rootView).any { it.contains("Power menu blocking only") })
+        ui.renderVolumeFloor(true)
+        assertTrue(collectTexts(ui.rootView).contains("LOCK-SCREEN GUARDS (OPTIONAL)"))
+        assertTrue(collectTexts(ui.rootView).contains("Volume Floor While Locked"))
+        assertTrue(collectTexts(ui.rootView).any { it.contains("power menu blocking only") })
 
         findTextView(ui.rootView, "Shield Toggles")?.performClick()
         findTextView(ui.rootView, "Block Tray")?.performClick()
         findTextView(ui.rootView, "Off")?.performClick()
+        findTextView(ui.rootView, "On")?.performClick()
         assertEquals(
             listOf(
                 LockScreenShadeMode.SHIELD_TOGGLES,
@@ -93,6 +98,7 @@ class DashboardViewFactoryTest {
             ),
             selectedModes,
         )
+        assertEquals(listOf(false), volumeFloorToggles)
     }
 
     private fun findTextView(

@@ -45,5 +45,8 @@ class DashboardControllerTest {
         assertEquals(LockScreenShadeMode.SHIELD_TOGGLES, controller.loadShadeMode())
         controller.onShadeModeSelected(LockScreenShadeMode.BLOCK_SHADE)
         assertEquals(LockScreenShadeMode.BLOCK_SHADE, controller.loadShadeMode())
+        assertTrue(controller.loadVolumeFloorEnabled())
+        controller.onVolumeFloorToggled(false)
+        assertFalse(controller.loadVolumeFloorEnabled())
     }
 }

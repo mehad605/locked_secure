@@ -19,4 +19,7 @@ interface DashboardUi {
 
     /** Renders the currently active [mode] on the lock-screen shade selector. */
     fun renderShadeMode(mode: LockScreenShadeMode)
+
+    /** Renders whether the lock-screen 70% / pre-lock volume floor guard is enabled. */
+    fun renderVolumeFloor(enabled: Boolean)
 }

@@ -30,7 +30,10 @@ data class ShadeNodeSnapshot(
  * Result of computing where the Quick-Toggle Shield overlay should be placed on screen.
  */
 sealed class ShieldLayoutResult {
-    /** No Quick Settings toggles are exposed (or unlock/call UI is active); hide the shield. */
+    /** Unlock bouncer, biometric prompt, or emergency/in-call UI is active; detach all overlays. */
+    data object ForceDetach : ShieldLayoutResult()
+
+    /** Shade is closed on the bare lock screen; keep only the invisible top peek barrier armed. */
     data object Hide : ShieldLayoutResult()
 
     /** Display or update the translucent touch-blocking shield strictly over [rect]. */
@@ -66,13 +69,11 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
         statusBarHeight: Int,
         nodes: List<ShadeNodeSnapshot>,
     ): ShieldLayoutResult {
-        val blockedByPrecondition =
-            screenWidth <= 0 ||
-                screenHeight <= 0 ||
-                nodes.isEmpty() ||
-                nodes.any { isVisibleUnlockOrCallNode(it, screenHeight) }
+        if (nodes.any { isVisibleUnlockOrCallNode(it, screenHeight) }) {
+            return ShieldLayoutResult.ForceDetach
+        }
         val qsBounds =
-            if (blockedByPrecondition) {
+            if (screenWidth <= 0 || screenHeight <= 0 || nodes.isEmpty()) {
                 emptyList()
             } else {
                 collectQuickSettingsBounds(nodes, screenHeight, statusBarHeight)

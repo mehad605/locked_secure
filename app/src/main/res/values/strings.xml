@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">LockedSecure</string>
-    <string name="accessibility_service_description">LockedSecure blocks the power menu when locked and optionally protects lock-screen Quick Settings toggles (Wi-Fi, Mobile Data, Sound, Airplane Mode) via an instant status-bar guard. It has zero internet permission and runs at 0% idle CPU.</string>
+    <string name="accessibility_service_description" formatted="false">LockedSecure blocks the power menu when locked, optionally guards full and half-pulled Quick Settings shades at 0 ms, and prevents lowering volume below 70% (or pre-lock level) while locked. Zero internet permission.</string>
     <string name="dashboard_title">LOCKEDSECURE</string>
     <string name="dashboard_subtitle">ANTI-THEFT SHIELD</string>
     <string name="status_shield_active">Shield Active</string>
@@ -19,13 +19,18 @@
     <string name="device_admin_add_explanation">Protects LockedSecure from deletion.</string>
     <string name="toast_accessibility_settings_unavailable">Could not open Accessibility settings</string>
     <string name="toast_admin_settings_unavailable">Could not open Device Admin settings</string>
-    <string name="shade_mode_section_title">LOCK-SCREEN TRAY GUARD (OPTIONAL)</string>
+    <string name="shade_mode_section_title">LOCK-SCREEN GUARDS (OPTIONAL)</string>
     <string name="shade_mode_allow_shade">Off</string>
     <string name="shade_mode_shield_toggles">Shield Toggles</string>
     <string name="shade_mode_block_shade">Block Tray</string>
-    <string name="shade_mode_desc_allow">Off — Power menu blocking only. Notification tray and quick toggles stay untouched.</string>
-    <string name="shade_mode_desc_shield">0 ms status-bar guard — flick down to read notifications while Wi-Fi, data, sound &amp; toggles stay locked.</string>
-    <string name="shade_mode_desc_block">0 ms status-bar guard — prevents pulling down the notification &amp; Quick Settings tray while locked.</string>
+    <string name="shade_mode_desc_allow">Tray guard off — power menu blocking only; notification tray stays untouched.</string>
+    <string name="shade_mode_desc_shield">0 ms guard — protects both full and half-pulled quick toggles while keeping notifications readable.</string>
+    <string name="shade_mode_desc_block">0 ms guard — blocks both full and half-pulled notification &amp; Quick Settings trays while locked.</string>
+    <string name="volume_floor_title">Volume Floor While Locked</string>
+    <string name="volume_floor_subtitle" formatted="false">Min 70% (or pre-lock level if lower). Can raise to 100%; unlock to lower.</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="toast_volume_floor_active">Volume floor active · Unlock to lower</string>
     <string name="shield_overlay_title">Quick Toggles Locked</string>
     <string name="shield_overlay_subtitle">Unlock phone to change · Swipe up to close</string>
     <string name="shield_overlay_unlock_hint">Unlock phone to change Wi-Fi, data, or sound</string>

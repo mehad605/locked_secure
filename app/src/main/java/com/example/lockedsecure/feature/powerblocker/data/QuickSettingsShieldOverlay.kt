@@ -18,12 +18,14 @@ import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
 import kotlin.math.roundToInt
 
 /**
- * Manages the frosted `TYPE_ACCESSIBILITY_OVERLAY` guard positioned strictly over the Quick
- * Settings toggle area while the lock-screen notification tray is open.
+ * Three-state `TYPE_ACCESSIBILITY_OVERLAY` guard covering the Quick Settings toggle region:
  *
- * Commits internal visibility state only after successful [WindowManager] calls so a failed
- * update never leaves a stale "showing" flag. Explicit `FLAG_NOT_TOUCH_MODAL` guarantees touches
- * outside [ScreenRect] (such as notifications below the toggles) always pass straight through.
+ * - **DETACHED:** No window attached (unlocked, screen off, Off mode, in-call, or PIN/bouncer).
+ * - **ARMED:** Invisible (`alpha = 0f`), touchable 0 ms barrier over the top Quick Settings peek
+ *   band (`statusBarHeight .. statusBarHeight + 120dp`), so dragging a lock-screen notification
+ *   to half-open the shade can never expose a tappable toggle for even 1 millisecond.
+ * - **SHOWN:** Frosted translucent `"Quick Toggles Locked"` shield hugging the detected toggle
+ *   area while notifications below stay touchable (`FLAG_NOT_TOUCH_MODAL`).
  */
 class QuickSettingsShieldOverlay(
     private val context: Context,
@@ -36,76 +38,72 @@ class QuickSettingsShieldOverlay(
     private var overlayView: LinearLayout? = null
     private var subtitleView: TextView? = null
     private var currentRect: ScreenRect? = null
-    private var visible: Boolean = false
+    private var state: OverlayState = OverlayState.DETACHED
     private var downY: Float = 0f
 
-    /** True while the Quick-Toggle Shield overlay is visibly blocking touches. */
-    val isShowing: Boolean get() = visible
+    /** True when the frosted visual shield is actively displayed over an open shade. */
+    val isShowing: Boolean get() = state == OverlayState.SHOWN
 
-    /** Shows or repositions the shield overlay over [rect], committing state only on WMS success. */
+    /** True when the overlay is either invisibly armed or visibly shown. */
+    val isActive: Boolean get() = state != OverlayState.DETACHED
+
+    /** Pre-arms an invisible (`alpha = 0f`), touchable 0 ms barrier over the QS peek [rect]. */
+    fun arm(rect: ScreenRect) {
+        applyState(rect, OverlayState.ARMED)
+    }
+
+    /** Shows or repositions the frosted visual shield over [rect]. */
     fun show(rect: ScreenRect) {
-        val wm = windowManager
-        val shouldSkip = wm == null || !rect.isNonEmpty || (visible && currentRect == rect)
-        if (shouldSkip) return
-
-        val params = buildLayoutParams(rect, touchable = true)
-        val existing = overlayView
-        if (existing != null) {
-            existing.visibility = View.VISIBLE
-            if (!visible) subtitleView?.setText(R.string.shield_overlay_subtitle)
-            if (runCatching { wm?.updateViewLayout(existing, params) }.isSuccess) {
-                currentRect = rect
-                visible = true
-            }
-        } else {
-            val view = buildOverlayView()
-            if (runCatching { wm?.addView(view, params) }.isSuccess) {
-                overlayView = view
-                currentRect = rect
-                visible = true
-            }
-        }
+        applyState(rect, OverlayState.SHOWN)
     }
 
-    /** Hides the overlay immediately while keeping the view ready for subsequent tray pulls. */
-    fun hide() {
-        val view = overlayView
-        if (view == null || !visible) return
-        val hiddenParams = buildLayoutParams(HIDDEN_RECT, touchable = false)
-        view.visibility = View.GONE
-        if (runCatching { windowManager?.updateViewLayout(view, hiddenParams) }.isSuccess) {
-            visible = false
-            currentRect = null
-        } else {
-            detach()
-        }
-    }
-
-    /** Detaches and destroys the overlay window completely (called on unlock, screen off, or Off mode). */
+    /** Detaches and destroys the overlay window completely. */
     fun detach() {
         val view = overlayView ?: return
         overlayView = null
         subtitleView = null
         currentRect = null
-        visible = false
+        state = OverlayState.DETACHED
         runCatching { windowManager?.removeViewImmediate(view) }
     }
 
-    private fun buildLayoutParams(
+    private fun applyState(
         rect: ScreenRect,
-        touchable: Boolean,
-    ): WindowManager.LayoutParams {
-        val baseFlags =
+        targetState: OverlayState,
+    ) {
+        val wm = windowManager ?: return
+        if (!rect.isNonEmpty || (state == targetState && currentRect == rect)) return
+
+        val existing = overlayView
+        val view = existing ?: buildOverlayView()
+        view.visibility = View.VISIBLE
+        view.alpha = if (targetState == OverlayState.SHOWN) 1f else 0f
+        if (targetState == OverlayState.SHOWN) {
+            subtitleView?.setText(R.string.shield_overlay_subtitle)
+        }
+        if (commitLayout(wm, existing != null, view, buildLayoutParams(rect))) {
+            overlayView = view
+            currentRect = rect
+            state = targetState
+        }
+    }
+
+    private fun commitLayout(
+        wm: WindowManager,
+        attached: Boolean,
+        view: LinearLayout,
+        params: WindowManager.LayoutParams,
+    ): Boolean =
+        runCatching {
+            if (attached) wm.updateViewLayout(view, params) else wm.addView(view, params)
+        }.isSuccess
+
+    private fun buildLayoutParams(rect: ScreenRect): WindowManager.LayoutParams {
+        val flags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-        val flags =
-            if (touchable) {
-                baseFlags
-            } else {
-                baseFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            }
         return WindowManager
             .LayoutParams(
                 rect.width,
@@ -125,8 +123,8 @@ class QuickSettingsShieldOverlay(
     }
 
     private fun buildOverlayView(): LinearLayout {
-        val padH = dp(18f)
-        val padV = dp(12f)
+        val padH = context.dp(18f)
+        val padV = context.dp(12f)
         val title =
             TextView(context).apply {
                 setText(R.string.shield_overlay_title)
@@ -158,7 +156,7 @@ class QuickSettingsShieldOverlay(
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(20f), dp(12f), dp(20f), dp(12f))
+            setPadding(context.dp(20f), context.dp(12f), context.dp(20f), context.dp(12f))
             background = roundedBox(SHIELD_SURFACE, SHIELD_BORDER, 22f)
             addView(badge)
             setOnTouchListener(::handleOverlayTouch)
@@ -173,8 +171,8 @@ class QuickSettingsShieldOverlay(
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             setColor(fillColor)
-            cornerRadius = dp(radiusDp).toFloat()
-            setStroke(dp(1f), borderColor)
+            cornerRadius = context.dp(radiusDp).toFloat()
+            setStroke(context.dp(1f), borderColor)
         }
 
     private fun handleOverlayTouch(
@@ -188,6 +186,11 @@ class QuickSettingsShieldOverlay(
                 if (deltaY < -touchSlop * SWIPE_UP_MULTIPLIER) {
                     onSwipeUpToDismiss()
                 } else {
+                    // If touched while invisibly ARMED over a half-pulled shade, reveal the badge!
+                    if (state == OverlayState.ARMED) {
+                        view.alpha = 1f
+                        state = OverlayState.SHOWN
+                    }
                     subtitleView?.setText(R.string.shield_overlay_unlock_hint)
                     view.performClick()
                 }
@@ -196,16 +199,21 @@ class QuickSettingsShieldOverlay(
         return true
     }
 
-    private fun dp(value: Float): Int = (value * context.resources.displayMetrics.density).roundToInt()
+    private enum class OverlayState {
+        DETACHED,
+        ARMED,
+        SHOWN,
+    }
 
     private companion object {
-        val HIDDEN_RECT = ScreenRect(0, 0, 0, 0)
         const val SHIELD_SURFACE = 0xB30D0D11.toInt()
         const val SHIELD_BORDER = 0x5510B981
         const val BADGE_SURFACE = 0xEB17171C.toInt()
         const val BADGE_BORDER = 0xFF2B2E3B.toInt()
         const val TEXT_PRIMARY = 0xFFF4F4F5.toInt()
         const val TEXT_SECONDARY = 0xFFA1A1AA.toInt()
-        const val SWIPE_UP_MULTIPLIER = 3
+        const val SWIPE_UP_MULTIPLIER = 2
     }
 }
+
+private fun Context.dp(value: Float): Int = (value * resources.displayMetrics.density).roundToInt()

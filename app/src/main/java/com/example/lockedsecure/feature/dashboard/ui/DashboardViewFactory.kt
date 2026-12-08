@@ -27,28 +27,48 @@ object DashboardViewFactory {
         onOpenAccessibility: () -> Unit,
         onOpenAdmin: () -> Unit,
         onSelectShadeMode: (LockScreenShadeMode) -> Unit = {},
-    ): DashboardUi = NativeDashboardUi(context, onOpenAccessibility, onOpenAdmin, onSelectShadeMode)
+        onToggleVolumeFloor: (Boolean) -> Unit = {},
+    ): DashboardUi {
+        val callbacks =
+            DashboardCallbacks(
+                onOpenAccessibility = onOpenAccessibility,
+                onOpenAdmin = onOpenAdmin,
+                onSelectShadeMode = onSelectShadeMode,
+                onToggleVolumeFloor = onToggleVolumeFloor,
+            )
+        return NativeDashboardUi(context, callbacks)
+    }
 }
+
+private class DashboardCallbacks(
+    val onOpenAccessibility: () -> Unit,
+    val onOpenAdmin: () -> Unit,
+    val onSelectShadeMode: (LockScreenShadeMode) -> Unit,
+    val onToggleVolumeFloor: (Boolean) -> Unit,
+)
 
 private class NativeDashboardUi(
     private val context: Context,
-    onOpenAccessibility: () -> Unit,
-    onOpenAdmin: () -> Unit,
-    onSelectShadeMode: (LockScreenShadeMode) -> Unit,
+    callbacks: DashboardCallbacks,
 ) : DashboardUi {
     private val shieldIcon = ShieldView(context)
     private val shieldHalo = DashboardComponents.buildShieldHalo(context, shieldIcon)
     private val shieldHeadline = DashboardComponents.buildHeadlineText(context)
     private val powerRow = DashboardComponents.buildStatusRow(context)
     private val adminRow = DashboardComponents.buildStatusRow(context)
-    private val shadeModeCard = ShadeModeCard(context, onSelectShadeMode)
-    private val powerButton = DashboardComponents.buildActionButton(context, onOpenAccessibility)
-    private val adminButton = DashboardComponents.buildActionButton(context, onOpenAdmin)
+    private val shadeModeCard =
+        ShadeModeCard(context, callbacks.onSelectShadeMode, callbacks.onToggleVolumeFloor)
+    private val powerButton = DashboardComponents.buildActionButton(context, callbacks.onOpenAccessibility)
+    private val adminButton = DashboardComponents.buildActionButton(context, callbacks.onOpenAdmin)
 
     override val rootView: View = buildRootScrollView()
 
     override fun renderShadeMode(mode: LockScreenShadeMode) {
         shadeModeCard.render(mode)
+    }
+
+    override fun renderVolumeFloor(enabled: Boolean) {
+        shadeModeCard.renderVolumeFloor(enabled)
     }
 
     override fun render(status: ProtectionStatus) {
@@ -111,27 +131,25 @@ private class NativeDashboardUi(
 
     private fun buildMainColumn(): LinearLayout {
         val basePadding = DashboardTheme.dp(context, 24f)
+        val verticalMargin = DashboardTheme.dp(context, 16f)
+        val cardsSection =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = DashboardComponents.matchWidthParams()
+                setPadding(0, verticalMargin, 0, verticalMargin)
+                addView(buildShieldCard(), DashboardComponents.matchWidthParams())
+                addView(DashboardComponents.fixedSpacer(context, 14f))
+                addView(shadeModeCard.rootView, DashboardComponents.matchWidthParams())
+            }
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(basePadding, basePadding, basePadding, basePadding)
             addView(DashboardComponents.buildHeader(context))
             addView(DashboardComponents.flexibleSpacer(context))
-            addView(buildShieldCardSection())
+            addView(cardsSection)
             addView(DashboardComponents.flexibleSpacer(context))
             addView(buildActionButtonsColumn())
-        }
-    }
-
-    private fun buildShieldCardSection(): LinearLayout {
-        val verticalMargin = DashboardTheme.dp(context, 16f)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = DashboardComponents.matchWidthParams()
-            setPadding(0, verticalMargin, 0, verticalMargin)
-            addView(buildShieldCard(), DashboardComponents.matchWidthParams())
-            addView(DashboardComponents.fixedSpacer(context, 14f))
-            addView(shadeModeCard.rootView, DashboardComponents.matchWidthParams())
         }
     }
 

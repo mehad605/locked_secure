@@ -150,4 +150,34 @@ class ManifestContractTest {
             assertTrue("Expected <accessibility-service> root tag", foundTag)
         }
     }
+
+    @Test
+    fun accessibilityConfigAllowsKeyEventFiltering() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val resId =
+            context.resources.getIdentifier(
+                "accessibility_service_config",
+                "xml",
+                context.packageName,
+            )
+        context.resources.getXml(resId).use { parser ->
+            var eventType = parser.eventType
+            var canFilterKeys = false
+            while (eventType != XmlResourceParser.END_DOCUMENT) {
+                if (eventType == XmlResourceParser.START_TAG && parser.name == "accessibility-service") {
+                    canFilterKeys =
+                        parser.getAttributeBooleanValue(
+                            "http://schemas.android.com/apk/res/android",
+                            "canRequestFilterKeyEvents",
+                            false,
+                        )
+                }
+                eventType = parser.next()
+            }
+            assertTrue(
+                "canRequestFilterKeyEvents must be true for lock-screen volume floor",
+                canFilterKeys,
+            )
+        }
+    }
 }

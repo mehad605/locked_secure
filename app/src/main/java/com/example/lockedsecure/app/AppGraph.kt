@@ -19,6 +19,9 @@ import com.example.lockedsecure.feature.powerblocker.domain.LockStateProvider
 import com.example.lockedsecure.feature.powerblocker.domain.PowerBlockerFactory
 import com.example.lockedsecure.feature.powerblocker.domain.PowerMenuActionPolicy
 import com.example.lockedsecure.feature.powerblocker.domain.QuickSettingsShieldCalculator
+import com.example.lockedsecure.feature.volumefloor.data.AndroidVolumeFloorGuard
+import com.example.lockedsecure.feature.volumefloor.data.AndroidVolumeFloorStore
+import com.example.lockedsecure.feature.volumefloor.domain.VolumeFloorStore
 
 /**
  * Manual dependency-injection composition root for LockedSecure.
@@ -48,6 +51,16 @@ class AppGraph(
     /** Direct-Boot-safe persistence store for the lock-screen notification shade mode. */
     val lockScreenShadeModeStore: LockScreenShadeModeStore by lazy {
         AndroidLockScreenShadeModeStore(appContext)
+    }
+
+    /** Direct-Boot-safe persistence store for lock-screen volume-floor settings and session. */
+    val volumeFloorStore: VolumeFloorStore by lazy {
+        AndroidVolumeFloorStore(appContext)
+    }
+
+    /** Audio guard enforcing the 70% / pre-lock volume floor while locked. */
+    val volumeFloorGuard: AndroidVolumeFloorGuard by lazy {
+        AndroidVolumeFloorGuard(appContext, volumeFloorStore)
     }
 
     /** Policy deciding whether incoming accessibility window events must be dismissed or shielded. */
@@ -99,6 +112,7 @@ class AppGraph(
             statusReader = protectionStatusReader,
             navigator = navigator,
             shadeModeStore = lockScreenShadeModeStore,
+            volumeFloorStore = volumeFloorStore,
         )
     }
 

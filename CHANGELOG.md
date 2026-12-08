@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-08
+
+### Added
+- **0 ms Half-Pulled Shade Protection (closes notification-drag bypass):** Upgraded `QuickSettingsShieldOverlay` to a 3-state `DETACHED / ARMED / SHOWN` model coordinated by `LockScreenShadeGuard`. While locked with tray guard enabled, an invisible touch-blocking `ARMED` barrier sits strictly over the top Quick Settings peek band (`statusBarHeight .. statusBarHeight + 128dp`), so dragging down on a lock-screen notification to half-open the shade can never expose tappable Wi-Fi/Data/Silent toggles for even 1 ms — while notifications below stay touchable and PIN/pattern/biometric/emergency/in-call UI immediately triggers `ForceDetach`. Also re-enabled strictly locked-only, 140 ms debounced `typeWindowContentChanged` (`notificationTimeout="80"`) to auto-fit expanded shades and collapse half-pulled shades in `Block Tray` mode.
+- **Lock-Screen 70% / Pre-Lock Volume Floor (`feature/volumefloor`):** Prevents lowering Ring, Notification, and Media volume below `min(preLockVolume, ceil(max * 0.70))` while locked (e.g., 85% or 70% pre-lock → floor 70%; 65% → floor 65%; 30% → floor 30%; increasing up to 100% is always allowed) and restores `Normal` ringer mode if muted/vibrated while locked. Enforced across hardware Volume Down (`canRequestFilterKeyEvents` + `onKeyEvent`), volume/ringer broadcasts, and `Settings.System` `ContentObserver` (Android 14 fallback), with active-call (`MODE_IN_CALL`) and alarm exemptions, Direct-Boot session persistence with `BOOT_COUNT` invalidation, and a compact optional toggle in the dashboard **LOCK-SCREEN GUARDS (OPTIONAL)** card.
+
 ## [2.3.1] - 2026-12-05
 
 ### Fixed

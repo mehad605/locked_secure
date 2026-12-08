@@ -37,6 +37,10 @@ class MainActivity : Activity() {
                     activeController.onShadeModeSelected(mode)
                     dashboardUi?.renderShadeMode(mode)
                 },
+                onToggleVolumeFloor = { enabled ->
+                    activeController.onVolumeFloorToggled(enabled)
+                    dashboardUi?.renderVolumeFloor(enabled)
+                },
             )
         controller = activeController
         dashboardUi = ui
@@ -44,6 +48,7 @@ class MainActivity : Activity() {
         configureEdgeToEdge()
         ui.render(activeController.loadStatus())
         ui.renderShadeMode(activeController.loadShadeMode())
+        ui.renderVolumeFloor(activeController.loadVolumeFloorEnabled())
     }
 
     override fun onResume() {
@@ -51,6 +56,7 @@ class MainActivity : Activity() {
         val activeController = controller ?: return
         dashboardUi?.render(activeController.loadStatus())
         dashboardUi?.renderShadeMode(activeController.loadShadeMode())
+        dashboardUi?.renderVolumeFloor(activeController.loadVolumeFloorEnabled())
     }
 
     override fun onDestroy() {

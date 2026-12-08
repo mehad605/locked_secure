@@ -106,7 +106,7 @@ class QuickSettingsShieldCalculatorTest {
     }
 
     @Test
-    fun hidesImmediatelyWhenUnlockBouncerOrEmergencyCallIsVisible() {
+    fun detachesImmediatelyWhenUnlockBouncerOrEmergencyCallIsVisible() {
         val bouncerVisible =
             listOf(
                 node(id = "com.android.systemui:id/quick_qs_panel", bounds = rect(64, 380)),
@@ -114,7 +114,7 @@ class QuickSettingsShieldCalculatorTest {
             )
 
         assertEquals(
-            ShieldLayoutResult.Hide,
+            ShieldLayoutResult.ForceDetach,
             calculator.calculate(screenW, screenH, statusBarH, bouncerVisible),
         )
     }

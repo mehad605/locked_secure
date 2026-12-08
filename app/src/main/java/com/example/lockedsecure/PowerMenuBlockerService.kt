@@ -5,27 +5,28 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
+import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import com.example.lockedsecure.app.LockedSecureApp
 import com.example.lockedsecure.feature.powerblocker.data.AccessibilityShadeInspector
-import com.example.lockedsecure.feature.powerblocker.data.QuickSettingsShieldOverlay
-import com.example.lockedsecure.feature.powerblocker.data.StatusBarGuardOverlay
-import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
-import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeModeStore
+import com.example.lockedsecure.feature.powerblocker.data.LockScreenShadeGuard
+import com.example.lockedsecure.feature.powerblocker.data.ShadeGuardConfig
 import com.example.lockedsecure.feature.powerblocker.domain.LockStateProvider
 import com.example.lockedsecure.feature.powerblocker.domain.PowerMenuActionPolicy
 import com.example.lockedsecure.feature.powerblocker.domain.PowerMenuDecision
 import com.example.lockedsecure.feature.powerblocker.domain.PowerMenuEvent
-import com.example.lockedsecure.feature.powerblocker.domain.QuickSettingsShieldCalculator
-import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
-import com.example.lockedsecure.feature.powerblocker.domain.ShieldLayoutResult
+import com.example.lockedsecure.feature.volumefloor.data.AndroidVolumeFloorGuard
 
 /**
- * Direct-boot-aware accessibility service entry point that blocks the system power menu and
- * optionally protects lock-screen Quick Settings toggles via a 0 ms top status-bar pull proxy.
+ * Direct-boot-aware accessibility service blocking the lock-screen power menu, guarding both
+ * full and half-pulled Quick Settings shades at 0 ms, and enforcing the 70% / pre-lock volume floor.
  *
  * Kept at `com.example.lockedsecure.PowerMenuBlockerService` to preserve manifest component
  * identity across app upgrades so users do not lose their enabled Accessibility Service state.
@@ -37,33 +38,42 @@ class PowerMenuBlockerService : AccessibilityService() {
     private val lockStateProvider: LockStateProvider by lazy {
         LockedSecureApp.graph(this).lockStateProvider
     }
-    private val shadeModeStore: LockScreenShadeModeStore by lazy {
-        LockedSecureApp.graph(this).lockScreenShadeModeStore
-    }
-    private val shieldCalculator: QuickSettingsShieldCalculator by lazy {
-        LockedSecureApp.graph(this).quickSettingsShieldCalculator
-    }
     private val shadeInspector: AccessibilityShadeInspector by lazy {
         LockedSecureApp.graph(this).accessibilityShadeInspector
     }
-    private val statusBarGuard: StatusBarGuardOverlay by lazy {
-        StatusBarGuardOverlay(this, ::handleStatusBarPullDown)
+    private val volumeFloorGuard: AndroidVolumeFloorGuard by lazy {
+        LockedSecureApp.graph(this).volumeFloorGuard
     }
-    private val shieldOverlay: QuickSettingsShieldOverlay by lazy {
-        QuickSettingsShieldOverlay(this) {
-            shieldOverlay.hide()
-            val dismissed =
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-            if (!dismissed) performGlobalAction(GLOBAL_ACTION_BACK)
-        }
+    private val shadeGuard: LockScreenShadeGuard by lazy {
+        val graph = LockedSecureApp.graph(this)
+        val config =
+            ShadeGuardConfig(
+                shadeModeStore = graph.lockScreenShadeModeStore,
+                shieldCalculator = graph.quickSettingsShieldCalculator,
+                shadeInspector = graph.accessibilityShadeInspector,
+                isLockedAndIdle = {
+                    graph.lockStateProvider.isDeviceLocked() && !volumeFloorGuard.isCallOrRingActive()
+                },
+            )
+        LockScreenShadeGuard(this, config)
     }
 
     private var receiverRegistered: Boolean = false
-    private var preferQuickSettingsAction: Boolean = false
-    private var canFallbackToQuickSettings: Boolean = false
+    private var observerRegistered: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val settleRefineRunnable = Runnable { refineQuickSettingsShield(allowDeepFallback = true) }
+
+    private val volumeSettingsObserver =
+        object : ContentObserver(mainHandler) {
+            override fun onChange(
+                selfChange: Boolean,
+                uri: Uri?,
+            ) {
+                val path = uri?.toString().orEmpty()
+                if (path.contains("volume_") || path.contains("mode_ringer")) {
+                    volumeFloorGuard.enforceIfLocked(lockStateProvider.isDeviceLocked())
+                }
+            }
+        }
 
     private val lockLifecycleReceiver =
         object : BroadcastReceiver() {
@@ -72,169 +82,133 @@ class PowerMenuBlockerService : AccessibilityService() {
                 intent: Intent?,
             ) {
                 when (intent?.action) {
-                    Intent.ACTION_SCREEN_ON -> syncStatusBarGuard()
-                    Intent.ACTION_USER_PRESENT,
-                    Intent.ACTION_SCREEN_OFF,
-                    -> detachAllOverlays()
+                    Intent.ACTION_SCREEN_OFF -> {
+                        volumeFloorGuard.beginSessionIfNeeded()
+                        shadeGuard.detachAll()
+                    }
+                    Intent.ACTION_SCREEN_ON -> handleScreenOn()
+                    Intent.ACTION_USER_PRESENT -> {
+                        volumeFloorGuard.endSession()
+                        shadeGuard.detachAll()
+                    }
+                    VOLUME_CHANGED_ACTION,
+                    AudioManager.RINGER_MODE_CHANGED_ACTION,
+                    -> volumeFloorGuard.enforceIfLocked(lockStateProvider.isDeviceLocked())
                 }
             }
         }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        if (receiverRegistered) return
-        val filter =
-            IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_ON)
-                addAction(Intent.ACTION_USER_PRESENT)
-                addAction(Intent.ACTION_SCREEN_OFF)
-            }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(lockLifecycleReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(lockLifecycleReceiver, filter)
+        registerPlatformMonitors()
+        if (lockStateProvider.isDeviceLocked()) {
+            volumeFloorGuard.beginSessionIfNeeded()
+            shadeGuard.syncArmedState()
         }
-        receiverRegistered = true
-        syncStatusBarGuard()
     }
+
+    override fun onKeyEvent(event: KeyEvent?): Boolean =
+        if (event != null) {
+            volumeFloorGuard.handleKeyEvent(event, lockStateProvider.isDeviceLocked())
+        } else {
+            false
+        }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val type = event?.eventType ?: return
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             handleWindowStateChanged(event)
-        } else if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-            val activeGuard =
-                shadeModeStore.readMode() != LockScreenShadeMode.ALLOW_SHADE &&
-                    lockStateProvider.isDeviceLocked()
-            if (!activeGuard) {
-                detachAllOverlays()
-            } else if (shieldOverlay.isShowing && !canFallbackToQuickSettings) {
-                refineQuickSettingsShield(allowDeepFallback = false)
-            }
+        } else if (
+            type == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        ) {
+            shadeGuard.onShadeMutationEvent(type, event.packageName?.toString())
         }
     }
 
     override fun onInterrupt() {
-        detachAllOverlays()
+        shadeGuard.detachAll()
     }
 
     override fun onDestroy() {
-        detachAllOverlays()
+        shadeGuard.detachAll()
         if (receiverRegistered) {
             receiverRegistered = false
             runCatching { unregisterReceiver(lockLifecycleReceiver) }
         }
+        if (observerRegistered) {
+            observerRegistered = false
+            runCatching { contentResolver.unregisterContentObserver(volumeSettingsObserver) }
+        }
         super.onDestroy()
     }
 
+    private fun handleScreenOn() {
+        if (lockStateProvider.isDeviceLocked()) {
+            volumeFloorGuard.beginSessionIfNeeded()
+            shadeGuard.syncArmedState()
+        } else {
+            volumeFloorGuard.endSession()
+            shadeGuard.detachAll()
+        }
+    }
+
     private fun handleWindowStateChanged(event: AccessibilityEvent) {
+        val pkg = event.packageName?.toString()
         val domainEvent =
             PowerMenuEvent(
                 isWindowStateChanged = true,
-                packageName = event.packageName?.toString(),
+                packageName = pkg,
                 className = event.className?.toString(),
                 eventText = event.text?.joinToString(separator = " ")?.ifBlank { null },
             )
         when (actionPolicy.evaluate(domainEvent)) {
             PowerMenuDecision.BLOCK_AND_DISMISS -> {
-                shieldOverlay.hide()
+                shadeGuard.detachAll()
                 performGlobalAction(GLOBAL_ACTION_BACK)
             }
-            PowerMenuDecision.DISMISS_QUICK_SETTINGS -> {
-                shieldOverlay.hide()
-                val dismissed =
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-                if (!dismissed) performGlobalAction(GLOBAL_ACTION_BACK)
-            }
-            PowerMenuDecision.SHIELD_QUICK_SETTINGS -> refineQuickSettingsShield(allowDeepFallback = true)
+            PowerMenuDecision.DISMISS_QUICK_SETTINGS -> shadeGuard.dismissShade()
+            PowerMenuDecision.SHIELD_QUICK_SETTINGS -> shadeGuard.refine(allowDeepFallback = true)
             PowerMenuDecision.ALLOW -> {
-                syncStatusBarGuard()
-                if (shieldOverlay.isShowing && !canFallbackToQuickSettings) {
-                    refineQuickSettingsShield(allowDeepFallback = false)
-                }
-            }
-        }
-    }
-
-    private fun handleStatusBarPullDown() {
-        val mode = shadeModeStore.readMode()
-        if (!lockStateProvider.isDeviceLocked() || mode == LockScreenShadeMode.ALLOW_SHADE) {
-            detachAllOverlays()
-            return
-        }
-        if (mode == LockScreenShadeMode.SHIELD_TOGGLES) {
-            val (width, height, statusBarHeight) = shadeInspector.measureDisplay(this)
-            val displayKey = "${width}x$height"
-            val initialRect =
-                shadeModeStore.readCachedShieldRect(displayKey)
-                    ?: ScreenRect(0, statusBarHeight, width, (height * DEFAULT_TOGGLE_BAND_RATIO).toInt())
-            // Arm the toggle shield BEFORE SystemUI opens the tray (true 0 ms protection).
-            shieldOverlay.show(initialRect)
-            val action =
-                if (preferQuickSettingsAction) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS
-            canFallbackToQuickSettings = !preferQuickSettingsAction
-            performGlobalAction(action)
-            mainHandler.removeCallbacks(settleRefineRunnable)
-            val delay = if (preferQuickSettingsAction) QS_SETTLE_DELAY_MS else NOTIF_SETTLE_DELAY_MS
-            mainHandler.postDelayed(settleRefineRunnable, delay)
-        }
-    }
-
-    private fun syncStatusBarGuard() {
-        val needsGuard =
-            shadeModeStore.readMode() != LockScreenShadeMode.ALLOW_SHADE &&
-                lockStateProvider.isDeviceLocked()
-        if (!needsGuard) {
-            detachAllOverlays()
-            return
-        }
-        val (width, _, statusBarHeight) = shadeInspector.measureDisplay(this)
-        statusBarGuard.attach(width, statusBarHeight)
-    }
-
-    private fun refineQuickSettingsShield(allowDeepFallback: Boolean) {
-        val activeShieldMode =
-            shadeModeStore.readMode() == LockScreenShadeMode.SHIELD_TOGGLES &&
-                lockStateProvider.isDeviceLocked()
-        if (!activeShieldMode) {
-            shieldOverlay.detach()
-            return
-        }
-        val (width, height, statusBarHeight) = shadeInspector.measureDisplay(this)
-        val nodes = shadeInspector.captureSystemUiNodes(this, allowDeepFallback = allowDeepFallback)
-        when (val result = shieldCalculator.calculate(width, height, statusBarHeight, nodes)) {
-            is ShieldLayoutResult.Show -> {
-                canFallbackToQuickSettings = false
-                shadeModeStore.writeCachedShieldRect("${width}x$height", result.rect)
-                shieldOverlay.show(result.rect)
-            }
-            ShieldLayoutResult.Hide -> {
-                if (canFallbackToQuickSettings) {
-                    // OEM ignored GLOBAL_ACTION_NOTIFICATIONS on keyguard (e.g., Realme UI 2.0);
-                    // keep shield armed at 0 ms and fall back to GLOBAL_ACTION_QUICK_SETTINGS.
-                    canFallbackToQuickSettings = false
-                    preferQuickSettingsAction = true
-                    performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
-                    mainHandler.removeCallbacks(settleRefineRunnable)
-                    mainHandler.postDelayed(settleRefineRunnable, QS_SETTLE_DELAY_MS)
+                if (pkg != null && !shadeInspector.isSystemUiPackage(pkg)) {
+                    shadeGuard.detachAll()
                 } else {
-                    shieldOverlay.hide()
+                    shadeGuard.syncArmedState()
                 }
             }
         }
     }
 
-    private fun detachAllOverlays() {
-        canFallbackToQuickSettings = false
-        mainHandler.removeCallbacks(settleRefineRunnable)
-        statusBarGuard.detach()
-        shieldOverlay.detach()
+    private fun registerPlatformMonitors() {
+        if (!receiverRegistered) {
+            val filter =
+                IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                    addAction(Intent.ACTION_USER_PRESENT)
+                    addAction(VOLUME_CHANGED_ACTION)
+                    addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+                }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(lockLifecycleReceiver, filter, RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(lockLifecycleReceiver, filter)
+            }
+            receiverRegistered = true
+        }
+        if (!observerRegistered) {
+            runCatching {
+                contentResolver.registerContentObserver(
+                    Settings.System.CONTENT_URI,
+                    true,
+                    volumeSettingsObserver,
+                )
+                observerRegistered = true
+            }
+        }
     }
 
     private companion object {
-        const val DEFAULT_TOGGLE_BAND_RATIO = 0.42f
-        const val NOTIF_SETTLE_DELAY_MS = 220L
-        const val QS_SETTLE_DELAY_MS = 500L
+        const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
     }
 }
