@@ -1,6 +1,7 @@
 package com.example.lockedsecure.feature.powerblocker.data
 
 import android.content.Context
+import android.view.Gravity
 import android.view.WindowManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -25,6 +26,7 @@ class TouchWakeOverlayTest {
 
         assertEquals(1, params.width)
         assertEquals(1, params.height)
+        assertEquals(Gravity.BOTTOM or Gravity.END, params.gravity)
         assertEquals(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, params.type)
         assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
         assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL != 0)

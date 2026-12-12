@@ -70,7 +70,8 @@ class TouchWakeOverlay(
                 flags,
                 PixelFormat.TRANSLUCENT,
             ).apply {
-                gravity = Gravity.TOP or Gravity.START
+                // Anchor at the bottom-right 1x1 pixel so it never overlaps StatusBarGuardOverlay.
+                gravity = Gravity.BOTTOM or Gravity.END
             }
     }
 

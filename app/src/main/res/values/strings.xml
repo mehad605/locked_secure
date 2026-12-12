@@ -25,7 +25,7 @@
     <string name="shade_mode_shield_toggles">Shield Toggles</string>
     <string name="shade_mode_block_shade">Block Tray</string>
     <string name="shade_mode_desc_allow">Tray guard off — power menu blocking only; notification tray stays untouched.</string>
-    <string name="shade_mode_desc_shield">Smooth native pull-down — shields full and half-pulled quick toggles while keeping notifications readable.</string>
+    <string name="shade_mode_desc_shield">0 ms instant shield — arms before the tray opens, keeping notifications readable while blocking toggles.</string>
     <string name="shade_mode_desc_block">Blocks top status-bar pulls at 0 ms and collapses notification-drag half-pulls while locked.</string>
     <string name="volume_floor_title">Volume Floor</string>
     <string name="volume_floor_percent_format">%1$d%%</string>

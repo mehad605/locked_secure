@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-13
+
+### Fixed
+- **Restored true 0 ms instant Quick-Toggle Shield (`StatusBarGuardOverlay` pre-arm):** Re-attached `StatusBarGuardOverlay` in `Shield Toggles` mode so top-edge status-bar pulls immediately display the frosted shield *before* SystemUI opens the tray (matching `v2.3.1`'s 0 ms zero-gap speed with automatic Realme/ColorOS `GLOBAL_ACTION_QUICK_SETTINGS` fallback), protected by a pull-settle grace window and 2-frame hide hysteresis so it never flickers or spasms.
+- **Zero overlap with notification-drag half-pull guard:** Moved `TouchWakeOverlay`'s `1x1` outside-touch sensor to the bottom-right corner (`Gravity.BOTTOM | Gravity.END`) so top-edge pulls hit `StatusBarGuardOverlay` at 0 ms while notification drags below the status bar still wake the 75 ms active half-pull probe.
+
 ## [2.5.1] - 2026-12-12
 
 ### Fixed
