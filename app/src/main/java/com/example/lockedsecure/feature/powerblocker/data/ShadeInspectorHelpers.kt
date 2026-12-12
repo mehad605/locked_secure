@@ -3,16 +3,23 @@ package com.example.lockedsecure.feature.powerblocker.data
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Build
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
 import com.example.lockedsecure.feature.powerblocker.domain.ShadeNodeSnapshot
+import kotlin.math.roundToInt
 
 /**
  * Internal Android accessibility-tree helpers used by [AccessibilityShadeInspector].
  */
 internal object ShadeInspectorHelpers {
     private const val MAX_STATUS_BAR_DP = 64f
+    private const val ARMED_BAND_DP = 160f
+    private const val MAX_ARMED_RATIO = 0.24f
+    private const val SELF_MUTATION_GRACE_MS = 100L
+    private const val MUTATION_INSPECT_INTERVAL_MS = 65L
 
     private val PRUNED_SUBTREE_IDS =
         listOf(
@@ -84,4 +91,35 @@ internal object ShadeInspectorHelpers {
             node.recycle()
         }
     }
+
+    fun armedBandRect(
+        display: Triple<Int, Int, Int>,
+        density: Float,
+    ): ScreenRect {
+        val (width, height, statusBarHeight) = display
+        val bandHeightPx = (ARMED_BAND_DP * density).roundToInt()
+        val bottom = (statusBarHeight + bandHeightPx).coerceAtMost((height * MAX_ARMED_RATIO).toInt())
+        return ScreenRect(0, statusBarHeight, width, bottom)
+    }
+
+    fun isGuardActive(
+        mode: LockScreenShadeMode,
+        lockedAndIdle: Boolean,
+    ): Boolean = mode != LockScreenShadeMode.ALLOW_SHADE && lockedAndIdle
+
+    fun shouldSkipMutation(
+        type: Int,
+        isSystemUi: Boolean,
+        now: Long,
+        lastOverlayMutationMs: Long,
+        lastContentInspectMs: Long,
+    ): Boolean =
+        when {
+            type == AccessibilityEvent.TYPE_WINDOWS_CHANGED -> now - lastOverlayMutationMs < SELF_MUTATION_GRACE_MS
+            isContentOrScrollEvent(type) -> !isSystemUi || now - lastContentInspectMs < MUTATION_INSPECT_INTERVAL_MS
+            else -> false
+        }
+
+    fun isContentOrScrollEvent(type: Int): Boolean =
+        type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || type == AccessibilityEvent.TYPE_VIEW_SCROLLED
 }

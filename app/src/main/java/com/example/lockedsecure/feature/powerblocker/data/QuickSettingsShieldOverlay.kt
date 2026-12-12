@@ -20,16 +20,28 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Translucent, touch-blocking `TYPE_ACCESSIBILITY_OVERLAY` shield that hugs only the detected
- * Quick Settings toggle area while leaving notifications below readable and touchable
- * (`FLAG_NOT_TOUCH_MODAL`).
+ * Callback bundle for [QuickSettingsShieldOverlay] interactions across both `ARMED` and `SHOWN` states.
+ */
+class ShieldOverlayCallbacks(
+    val onSwipeUpToDismiss: () -> Unit,
+    val onPullDownFromArmed: () -> Unit = {},
+    val onTapWhileArmed: () -> Unit = {},
+)
+
+/**
+ * Three-state `TYPE_ACCESSIBILITY_OVERLAY` guard covering the Quick Settings toggle region:
  *
- * Includes a 16 px reposition deadzone and records [lastMutationUptimeMs] so layout updates never
- * trigger self-induced `TYPE_WINDOWS_CHANGED` flicker loops.
+ * - **`DETACHED`:** No window attached (unlocked, screen off, Off mode, in-call, or PIN/bouncer).
+ * - **`ARMED`:** Completely invisible (`alpha = 0f`), touch-absorbing **0 ms** barrier strictly
+ *   over the upper lock-screen clock / top Quick Settings row (`statusBarHeight .. 24%`). Blocks
+ *   taps on half-pulled Silent/Wi-Fi/Data toggles from millisecond 0, triggers 0 ms pull-down on
+ *   downward swipes, and never flashes on bare-lock-screen taps.
+ * - **`SHOWN`:** Frosted `"Quick Toggles Locked"` shield hugging live Quick Settings bounds while
+ *   leaving notifications below readable and touchable (`FLAG_NOT_TOUCH_MODAL`).
  */
 class QuickSettingsShieldOverlay(
     private val context: Context,
-    private val onSwipeUpToDismiss: () -> Unit,
+    private val callbacks: ShieldOverlayCallbacks,
 ) {
     private val windowManager: WindowManager? =
         context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
@@ -38,30 +50,25 @@ class QuickSettingsShieldOverlay(
     private var overlayView: LinearLayout? = null
     private var subtitleView: TextView? = null
     private var currentRect: ScreenRect? = null
+    private var state: OverlayState = OverlayState.DETACHED
     private var downY: Float = 0f
+    private var pullDispatched: Boolean = false
 
     /** Monotonic uptime timestamp of the last overlay add/update/remove committed to WMS. */
     var lastMutationUptimeMs: Long = -1_000L
         private set
 
-    /** True while the frosted visual shield is attached and displayed over an open shade. */
-    val isShowing: Boolean get() = overlayView != null
+    /** True while the frosted visual shield is actively displayed over an open shade. */
+    val isShowing: Boolean get() = state == OverlayState.SHOWN
+
+    /** Pre-arms the invisible (`alpha = 0f`) 0 ms touch barrier strictly over [rect]. */
+    fun arm(rect: ScreenRect) {
+        applyState(rect, OverlayState.ARMED)
+    }
 
     /** Shows or smoothly repositions the frosted visual shield strictly over [rect]. */
     fun show(rect: ScreenRect) {
-        val wm = windowManager ?: return
-        val existing = overlayView
-        if (!rect.isNonEmpty || (existing != null && !isSignificantlyDifferent(currentRect, rect))) return
-
-        val view = existing ?: buildOverlayView()
-        if (existing == null) {
-            subtitleView?.setText(R.string.shield_overlay_subtitle)
-        }
-        if (commitLayout(wm, existing != null, view, buildLayoutParams(rect))) {
-            overlayView = view
-            currentRect = rect
-            lastMutationUptimeMs = SystemClock.uptimeMillis()
-        }
+        applyState(rect, OverlayState.SHOWN)
     }
 
     /** Detaches and destroys the overlay window completely. */
@@ -70,29 +77,34 @@ class QuickSettingsShieldOverlay(
         overlayView = null
         subtitleView = null
         currentRect = null
+        state = OverlayState.DETACHED
+        pullDispatched = false
         lastMutationUptimeMs = SystemClock.uptimeMillis()
         runCatching { windowManager?.removeViewImmediate(view) }
     }
 
-    private fun isSignificantlyDifferent(
-        previous: ScreenRect?,
-        next: ScreenRect,
-    ): Boolean {
-        if (previous == null) return true
-        return abs(previous.top - next.top) >= REPOSITION_DEADZONE_PX ||
-            abs(previous.bottom - next.bottom) >= REPOSITION_DEADZONE_PX ||
-            previous.width != next.width
-    }
+    private fun applyState(
+        rect: ScreenRect,
+        targetState: OverlayState,
+    ) {
+        val wm = windowManager ?: return
+        if (!rect.isNonEmpty || shouldSkipStateUpdate(state, targetState, currentRect, rect)) return
 
-    private fun commitLayout(
-        wm: WindowManager,
-        attached: Boolean,
-        view: LinearLayout,
-        params: WindowManager.LayoutParams,
-    ): Boolean =
-        runCatching {
-            if (attached) wm.updateViewLayout(view, params) else wm.addView(view, params)
-        }.isSuccess
+        val existing = overlayView
+        val view = existing ?: buildOverlayView()
+        view.alpha = if (targetState == OverlayState.SHOWN) 1f else 0f
+        if (targetState == OverlayState.SHOWN && state != OverlayState.SHOWN) {
+            subtitleView?.setText(R.string.shield_overlay_subtitle)
+        }
+        val params = buildLayoutParams(rect)
+        val ok = commitWindowLayout(wm, existing != null, view, params)
+        if (ok) {
+            overlayView = view
+            currentRect = rect
+            state = targetState
+            lastMutationUptimeMs = SystemClock.uptimeMillis()
+        }
+    }
 
     private fun buildLayoutParams(rect: ScreenRect): WindowManager.LayoutParams {
         val flags =
@@ -176,18 +188,42 @@ class QuickSettingsShieldOverlay(
         event: MotionEvent,
     ): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> downY = event.rawY
-            MotionEvent.ACTION_UP -> {
-                val deltaY = event.rawY - downY
-                if (deltaY < -touchSlop * SWIPE_UP_MULTIPLIER) {
-                    onSwipeUpToDismiss()
-                } else {
-                    subtitleView?.setText(R.string.shield_overlay_unlock_hint)
-                    view.performClick()
+            MotionEvent.ACTION_DOWN -> {
+                downY = event.rawY
+                pullDispatched = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (state == OverlayState.ARMED && !pullDispatched && event.rawY - downY > touchSlop) {
+                    pullDispatched = true
+                    callbacks.onPullDownFromArmed()
                 }
             }
+            MotionEvent.ACTION_UP -> handleTouchUp(view, event.rawY - downY)
+            MotionEvent.ACTION_CANCEL -> pullDispatched = false
         }
         return true
+    }
+
+    private fun handleTouchUp(
+        view: View,
+        deltaY: Float,
+    ) {
+        if (state == OverlayState.SHOWN) {
+            if (deltaY < -touchSlop * SWIPE_UP_MULTIPLIER) {
+                callbacks.onSwipeUpToDismiss()
+            } else {
+                subtitleView?.setText(R.string.shield_overlay_unlock_hint)
+                view.performClick()
+            }
+        } else if (state == OverlayState.ARMED && !pullDispatched) {
+            if (deltaY > touchSlop) {
+                callbacks.onPullDownFromArmed()
+            } else {
+                callbacks.onTapWhileArmed()
+                view.performClick()
+            }
+        }
+        pullDispatched = false
     }
 
     private companion object {
@@ -198,8 +234,47 @@ class QuickSettingsShieldOverlay(
         const val TEXT_PRIMARY = 0xFFF4F4F5.toInt()
         const val TEXT_SECONDARY = 0xFFA1A1AA.toInt()
         const val SWIPE_UP_MULTIPLIER = 2
-        const val REPOSITION_DEADZONE_PX = 16
     }
 }
+
+private enum class OverlayState {
+    DETACHED,
+    ARMED,
+    SHOWN,
+}
+
+private const val REPOSITION_DEADZONE_PX = 16
+
+private fun shouldSkipStateUpdate(
+    currentState: OverlayState,
+    targetState: OverlayState,
+    currentRect: ScreenRect?,
+    nextRect: ScreenRect,
+): Boolean =
+    currentState == targetState &&
+        when (targetState) {
+            OverlayState.ARMED -> currentRect == nextRect
+            OverlayState.SHOWN -> !isSignificantlyDifferent(currentRect, nextRect)
+            OverlayState.DETACHED -> true
+        }
+
+private fun commitWindowLayout(
+    wm: WindowManager,
+    attached: Boolean,
+    view: View,
+    params: WindowManager.LayoutParams,
+): Boolean =
+    runCatching {
+        if (attached) wm.updateViewLayout(view, params) else wm.addView(view, params)
+    }.isSuccess
+
+private fun isSignificantlyDifferent(
+    previous: ScreenRect?,
+    next: ScreenRect,
+): Boolean =
+    previous == null ||
+        abs(previous.top - next.top) >= REPOSITION_DEADZONE_PX ||
+        abs(previous.bottom - next.bottom) >= REPOSITION_DEADZONE_PX ||
+        previous.width != next.width
 
 private fun Context.dp(value: Float): Int = (value * resources.displayMetrics.density).roundToInt()

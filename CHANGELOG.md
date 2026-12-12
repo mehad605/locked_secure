@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-13
+
+### Fixed
+- **Universal 0 ms response across ALL pull zones (top edge, upper lock screen, AND notification-drag half-pulls):**
+  - Restored `QuickSettingsShieldOverlay`'s invisible `ARMED` (`alpha = 0f`) 0 ms barrier strictly over the non-interactive clock / top Quick Settings row (`statusBarHeight .. 24%`, below `StatusBarGuardOverlay` with zero overlap).
+  - Downward swipes anywhere in the top 24% (status bar OR slightly-below-status-bar thumb pulls) now fire 0 ms pre-arm protection consistently instead of slipping past the narrow status bar into the slow reactive path.
+  - Notification-drag half-pulls (`> 24%`) slide their top Quick Settings row directly behind the already-attached 0 ms `ARMED` barrier — making Silent / Wi-Fi / Mobile Data untouchable from millisecond 0 without ever flashing a badge on bare-lock-screen taps, while lock-screen notifications below (`> 24%`), fingerprint, PIN, and emergency call stay untouched.
+
 ## [2.5.2] - 2026-12-13
 
 ### Fixed
