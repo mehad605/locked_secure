@@ -123,9 +123,9 @@ class QuickSettingsShieldCalculatorTest {
     fun fallsBackToSensitiveTileLabelsForCustomOemIds() {
         val oemTiles =
             listOf(
-                node(id = "com.android.systemui:id/custom_x", desc = "Wi-Fi, On", bounds = rect(100, 240)),
-                node(id = "com.android.systemui:id/custom_y", desc = "Mobile data", bounds = rect(100, 240)),
-                node(id = "com.android.systemui:id/custom_z", desc = "Vibrate", bounds = rect(260, 400)),
+                tileNode("com.android.systemui:id/custom_x", "Wi-Fi, On", ScreenRect(24, 100, 180, 240)),
+                tileNode("com.android.systemui:id/custom_y", "Mobile data", ScreenRect(200, 100, 360, 240)),
+                tileNode("com.android.systemui:id/custom_z", "Vibrate", ScreenRect(24, 260, 180, 400)),
                 node(id = "com.android.systemui:id/notification_stack_scroller", bounds = rect(420, 1500)),
             )
 
@@ -134,10 +134,52 @@ class QuickSettingsShieldCalculatorTest {
         assertEquals(ScreenRect(0, 92, screenW, 412), (result as ShieldLayoutResult.Show).rect)
     }
 
+    @Test
+    fun ignoresLockScreenNotificationMessagesMentioningSensitiveWords() {
+        val lockScreenWithNotification =
+            listOf(
+                tileNode(
+                    id = "com.android.systemui:id/expandable_notification_row",
+                    desc = "WhatsApp: Please ring me on Wi-Fi when you get home",
+                    bounds = rect(420, 580),
+                ),
+                node(
+                    id = "com.android.systemui:id/title",
+                    desc = "Wi-Fi connected",
+                    bounds = ScreenRect(40, 440, 260, 490),
+                ),
+                tileNode(
+                    id = "com.android.systemui:id/status_wifi",
+                    desc = "Wi-Fi full",
+                    bounds = ScreenRect(520, 12, 580, 64),
+                ),
+            )
+
+        assertEquals(
+            ShieldLayoutResult.Hide,
+            calculator.calculate(screenW, screenH, statusBarH, lockScreenWithNotification),
+        )
+    }
+
     private fun rect(
         top: Int,
         bottom: Int,
     ): ScreenRect = ScreenRect(0, top, screenW, bottom)
+
+    private fun tileNode(
+        id: String,
+        desc: String,
+        bounds: ScreenRect,
+    ): ShadeNodeSnapshot =
+        ShadeNodeSnapshot(
+            viewId = id,
+            className = "android.view.ViewGroup",
+            contentDescription = desc,
+            text = null,
+            bounds = bounds,
+            isVisibleToUser = true,
+            isClickable = true,
+        )
 
     private fun node(
         id: String? = null,

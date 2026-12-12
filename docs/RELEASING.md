@@ -31,7 +31,7 @@ Neither value is hand-edited across files; `app/build.gradle.kts` reads `APP_VER
 3. Approve the `release` GitHub Environment deployment (if required reviewers are enabled per [REPO_SETTINGS.md](REPO_SETTINGS.md)).
 4. The workflow automatically executes:
    - `validate`: Gradle wrapper validation, `spotlessCheck`, `detekt`, `lint`, `test` (with Gradle cache disabled).
-   - `release`: decodes `SIGNING_KEY` from the `release` Environment into `$RUNNER_TEMP` (`umask 077`), builds `app-release.apk`, shreds the temp keystore (`if: always()`), runs `scripts/verify_release_apk.sh` (`apksigner verify`, `<= 150 KiB` budget, `aapt2` version match), generates `sbom.cdx.json` + `SHA256SUMS.txt`, publishes SLSA build provenance (`actions/attest-build-provenance`), and idempotently creates/updates a draft GitHub Release before promoting it to published.
+   - `release`: decodes `SIGNING_KEY` from the `release` Environment into `$RUNNER_TEMP` (`umask 077`), builds `app-release.apk`, shreds the temp keystore (`if: always()`), runs `scripts/verify_release_apk.sh` (`apksigner verify`, `<= 150 KiB` budget, `aapt2` version match), generates `sbom.cdx.json`, `SHA256SUMS.txt`, and structured `RELEASE_NOTES.md` via `scripts/generate_release_notes.sh` (from `CHANGELOG.md`), publishes SLSA build provenance (`actions/attest-build-provenance`), and idempotently creates/updates a draft GitHub Release titled `LockedSecure vX.Y.Z` before promoting it to published.
 
 ---
 
@@ -40,7 +40,7 @@ Neither value is hand-edited across files; `app/build.gradle.kts` reads `APP_VER
 You can test the entire release pipeline without touching production signing secrets or creating a GitHub Release:
 
 ```bash
-gh workflow run release.yml --ref overhaul/v2 -f dry_run_tag=v2.0.0
+gh workflow run release.yml --ref main -f dry_run_tag=v2.5.0
 ```
 
 The `dry-run` job generates an ephemeral single-use keystore inside `$RUNNER_TEMP`, runs the exact `assembleRelease` + `scripts/verify_release_apk.sh` + CycloneDX SBOM + `SHA256SUMS.txt` pipeline, shreds the ephemeral keystore, and uploads the verification outputs as a workflow artifact (`release-dry-run-artifacts`).

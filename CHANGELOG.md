@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-12
+
+### Fixed
+- **Eliminated lock-screen shade shield flicker / spasm and glitchy pull-downs:** Removed the permanent invisible peek-band overlay on the bare lock screen and stopped `StatusBarGuardOverlay` from intercepting native drag-downs in `Shield Toggles` mode, so both full status-bar pulls and notification-drag half-pulls glide smoothly. Added 2-frame hide hysteresis (180 ms confirmation), 16 px reposition deadzone, and self-induced `TYPE_WINDOWS_CHANGED` echo suppression so the frosted Quick-Toggle Shield stays rock-steady with zero flashing.
+- **Fixed half-pulled and OEM Quick Settings detection (Realme UI, MIUI, Infinix XOS):** Sorted SystemUI inspection windows tallest-first (`NotificationShade` before `StatusBar`), walked all SystemUI roots during bounded BFS fallback while pruning notification-row subtrees so lock-screen messages never starve tile detection, cached learned OEM view IDs, resolved accurate `status_bar_height` across API 24–36 notch displays, and prevented lock-screen notification text mentioning words like "Wi-Fi" or "Ring" from falsely triggering the shield.
+- **Fixed lock-screen 70% / pre-lock Volume Floor enforcement:** Switched dynamic receiver registration to `RECEIVER_EXPORTED` on Android 13+ so `VOLUME_CHANGED_ACTION` is reliably delivered, programmatically re-asserted `FLAG_REQUEST_FILTER_KEY_EVENTS` on in-place APK upgrades, replaced the overly strict `ringAtFloor && musicAtFloor` key gate with per-stream tracking plus post-key verification, fixed `Settings.System` `ContentObserver` URI matching and removed the 150 ms enforcement cooldown that skipped rapid volume drops, and ensured incoming call ringtones (`MODE_RINGTONE`) keep the volume floor active while active voice/VoIP calls (`MODE_IN_CALL` / `MODE_IN_COMMUNICATION`) remain bypassed.
+
+### Added
+- **Automated structured GitHub Release Notes (`scripts/generate_release_notes.sh` & `.github/release.yml`):** Publishes curated `New Features`, `Bug Fixes`, `Improvements`, artifact size tables, SHA-256 verification blocks, and compare links automatically on every tagged release.
+- **Behavioral volume-floor and notification false-positive test suites:** Added Robolectric end-to-end tests in `AndroidVolumeFloorGuardTest` and notification/status-bar exclusion regression tests in `QuickSettingsShieldCalculatorTest`.
+
+### Changed
+- **Upgraded project README & release documentation:** Rewrote `README.md` with status badges, an accurate feature & threat-model matrix, transparent privacy & permissions disclosure, and updated `docs/RELEASING.md` to document automated release-note generation.
+
 ## [2.4.0] - 2026-12-08
 
 ### Added

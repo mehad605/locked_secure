@@ -5,6 +5,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -15,17 +16,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.lockedsecure.R
 import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Three-state `TYPE_ACCESSIBILITY_OVERLAY` guard covering the Quick Settings toggle region:
+ * Translucent, touch-blocking `TYPE_ACCESSIBILITY_OVERLAY` shield that hugs only the detected
+ * Quick Settings toggle area while leaving notifications below readable and touchable
+ * (`FLAG_NOT_TOUCH_MODAL`).
  *
- * - **DETACHED:** No window attached (unlocked, screen off, Off mode, in-call, or PIN/bouncer).
- * - **ARMED:** Invisible (`alpha = 0f`), touchable 0 ms barrier over the top Quick Settings peek
- *   band (`statusBarHeight .. statusBarHeight + 120dp`), so dragging a lock-screen notification
- *   to half-open the shade can never expose a tappable toggle for even 1 millisecond.
- * - **SHOWN:** Frosted translucent `"Quick Toggles Locked"` shield hugging the detected toggle
- *   area while notifications below stay touchable (`FLAG_NOT_TOUCH_MODAL`).
+ * Includes a 16 px reposition deadzone and records [lastMutationUptimeMs] so layout updates never
+ * trigger self-induced `TYPE_WINDOWS_CHANGED` flicker loops.
  */
 class QuickSettingsShieldOverlay(
     private val context: Context,
@@ -38,23 +38,30 @@ class QuickSettingsShieldOverlay(
     private var overlayView: LinearLayout? = null
     private var subtitleView: TextView? = null
     private var currentRect: ScreenRect? = null
-    private var state: OverlayState = OverlayState.DETACHED
     private var downY: Float = 0f
 
-    /** True when the frosted visual shield is actively displayed over an open shade. */
-    val isShowing: Boolean get() = state == OverlayState.SHOWN
+    /** Monotonic uptime timestamp of the last overlay add/update/remove committed to WMS. */
+    var lastMutationUptimeMs: Long = -1_000L
+        private set
 
-    /** True when the overlay is either invisibly armed or visibly shown. */
-    val isActive: Boolean get() = state != OverlayState.DETACHED
+    /** True while the frosted visual shield is attached and displayed over an open shade. */
+    val isShowing: Boolean get() = overlayView != null
 
-    /** Pre-arms an invisible (`alpha = 0f`), touchable 0 ms barrier over the QS peek [rect]. */
-    fun arm(rect: ScreenRect) {
-        applyState(rect, OverlayState.ARMED)
-    }
-
-    /** Shows or repositions the frosted visual shield over [rect]. */
+    /** Shows or smoothly repositions the frosted visual shield strictly over [rect]. */
     fun show(rect: ScreenRect) {
-        applyState(rect, OverlayState.SHOWN)
+        val wm = windowManager ?: return
+        val existing = overlayView
+        if (!rect.isNonEmpty || (existing != null && !isSignificantlyDifferent(currentRect, rect))) return
+
+        val view = existing ?: buildOverlayView()
+        if (existing == null) {
+            subtitleView?.setText(R.string.shield_overlay_subtitle)
+        }
+        if (commitLayout(wm, existing != null, view, buildLayoutParams(rect))) {
+            overlayView = view
+            currentRect = rect
+            lastMutationUptimeMs = SystemClock.uptimeMillis()
+        }
     }
 
     /** Detaches and destroys the overlay window completely. */
@@ -63,29 +70,18 @@ class QuickSettingsShieldOverlay(
         overlayView = null
         subtitleView = null
         currentRect = null
-        state = OverlayState.DETACHED
+        lastMutationUptimeMs = SystemClock.uptimeMillis()
         runCatching { windowManager?.removeViewImmediate(view) }
     }
 
-    private fun applyState(
-        rect: ScreenRect,
-        targetState: OverlayState,
-    ) {
-        val wm = windowManager ?: return
-        if (!rect.isNonEmpty || (state == targetState && currentRect == rect)) return
-
-        val existing = overlayView
-        val view = existing ?: buildOverlayView()
-        view.visibility = View.VISIBLE
-        view.alpha = if (targetState == OverlayState.SHOWN) 1f else 0f
-        if (targetState == OverlayState.SHOWN) {
-            subtitleView?.setText(R.string.shield_overlay_subtitle)
-        }
-        if (commitLayout(wm, existing != null, view, buildLayoutParams(rect))) {
-            overlayView = view
-            currentRect = rect
-            state = targetState
-        }
+    private fun isSignificantlyDifferent(
+        previous: ScreenRect?,
+        next: ScreenRect,
+    ): Boolean {
+        if (previous == null) return true
+        return abs(previous.top - next.top) >= REPOSITION_DEADZONE_PX ||
+            abs(previous.bottom - next.bottom) >= REPOSITION_DEADZONE_PX ||
+            previous.width != next.width
     }
 
     private fun commitLayout(
@@ -186,11 +182,6 @@ class QuickSettingsShieldOverlay(
                 if (deltaY < -touchSlop * SWIPE_UP_MULTIPLIER) {
                     onSwipeUpToDismiss()
                 } else {
-                    // If touched while invisibly ARMED over a half-pulled shade, reveal the badge!
-                    if (state == OverlayState.ARMED) {
-                        view.alpha = 1f
-                        state = OverlayState.SHOWN
-                    }
                     subtitleView?.setText(R.string.shield_overlay_unlock_hint)
                     view.performClick()
                 }
@@ -199,20 +190,15 @@ class QuickSettingsShieldOverlay(
         return true
     }
 
-    private enum class OverlayState {
-        DETACHED,
-        ARMED,
-        SHOWN,
-    }
-
     private companion object {
-        const val SHIELD_SURFACE = 0xB30D0D11.toInt()
-        const val SHIELD_BORDER = 0x5510B981
-        const val BADGE_SURFACE = 0xEB17171C.toInt()
+        const val SHIELD_SURFACE = 0xCC0D0D11.toInt()
+        const val SHIELD_BORDER = 0x6610B981
+        const val BADGE_SURFACE = 0xF217171C.toInt()
         const val BADGE_BORDER = 0xFF2B2E3B.toInt()
         const val TEXT_PRIMARY = 0xFFF4F4F5.toInt()
         const val TEXT_SECONDARY = 0xFFA1A1AA.toInt()
         const val SWIPE_UP_MULTIPLIER = 2
+        const val REPOSITION_DEADZONE_PX = 16
     }
 }
 

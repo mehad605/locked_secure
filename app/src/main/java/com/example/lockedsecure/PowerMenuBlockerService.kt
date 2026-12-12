@@ -1,6 +1,8 @@
 package com.example.lockedsecure
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -26,7 +28,7 @@ import com.example.lockedsecure.feature.volumefloor.data.AndroidVolumeFloorGuard
 
 /**
  * Direct-boot-aware accessibility service blocking the lock-screen power menu, guarding both
- * full and half-pulled Quick Settings shades at 0 ms, and enforcing the 70% / pre-lock volume floor.
+ * full and half-pulled Quick Settings shades, and enforcing the 70% / pre-lock volume floor.
  *
  * Kept at `com.example.lockedsecure.PowerMenuBlockerService` to preserve manifest component
  * identity across app upgrades so users do not lose their enabled Accessibility Service state.
@@ -52,7 +54,7 @@ class PowerMenuBlockerService : AccessibilityService() {
                 shieldCalculator = graph.quickSettingsShieldCalculator,
                 shadeInspector = graph.accessibilityShadeInspector,
                 isLockedAndIdle = {
-                    graph.lockStateProvider.isDeviceLocked() && !volumeFloorGuard.isCallOrRingActive()
+                    graph.lockStateProvider.isDeviceLocked() && !volumeFloorGuard.isInActiveCall()
                 },
             )
         LockScreenShadeGuard(this, config)
@@ -68,8 +70,14 @@ class PowerMenuBlockerService : AccessibilityService() {
                 selfChange: Boolean,
                 uri: Uri?,
             ) {
+                if (selfChange) return
                 val path = uri?.toString().orEmpty()
-                if (path.contains("volume_") || path.contains("mode_ringer")) {
+                val relevant =
+                    uri == null ||
+                        uri == Settings.System.CONTENT_URI ||
+                        path.contains("volume") ||
+                        path.contains("ringer")
+                if (relevant) {
                     volumeFloorGuard.enforceIfLocked(lockStateProvider.isDeviceLocked())
                 }
             }
@@ -100,29 +108,43 @@ class PowerMenuBlockerService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        ensureRequiredFlags()
         registerPlatformMonitors()
         if (lockStateProvider.isDeviceLocked()) {
             volumeFloorGuard.beginSessionIfNeeded()
             shadeGuard.syncArmedState()
+        } else {
+            volumeFloorGuard.endSession()
+            shadeGuard.detachAll()
         }
     }
 
     override fun onKeyEvent(event: KeyEvent?): Boolean =
         if (event != null) {
-            volumeFloorGuard.handleKeyEvent(event, lockStateProvider.isDeviceLocked())
+            volumeFloorGuard.handleKeyEvent(
+                event = event,
+                isLocked = lockStateProvider.isDeviceLocked(),
+                isStillLocked = { lockStateProvider.isDeviceLocked() },
+            )
         } else {
             false
         }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val type = event?.eventType ?: return
-        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            handleWindowStateChanged(event)
-        } else if (
-            type == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
-            type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-        ) {
-            shadeGuard.onShadeMutationEvent(type, event.packageName?.toString())
+        when (type) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> handleWindowStateChanged(event)
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            -> {
+                if (lockStateProvider.isDeviceLocked()) {
+                    shadeGuard.onShadeMutationEvent(type, event.packageName?.toString())
+                } else {
+                    volumeFloorGuard.endSession()
+                    shadeGuard.detachAll()
+                }
+            }
         }
     }
 
@@ -168,17 +190,30 @@ class PowerMenuBlockerService : AccessibilityService() {
                 performGlobalAction(GLOBAL_ACTION_BACK)
             }
             PowerMenuDecision.DISMISS_QUICK_SETTINGS -> shadeGuard.dismissShade()
-            PowerMenuDecision.SHIELD_QUICK_SETTINGS -> shadeGuard.refine(allowDeepFallback = true)
-            PowerMenuDecision.ALLOW -> {
-                if (pkg != null && !shadeInspector.isSystemUiPackage(pkg)) {
-                    shadeGuard.detachAll()
-                } else {
-                    shadeGuard.syncArmedState()
-                }
-            }
+            PowerMenuDecision.SHIELD_QUICK_SETTINGS -> shadeGuard.refine(fromHideConfirm = false)
+            PowerMenuDecision.ALLOW -> handleAllowedWindowChange(pkg)
         }
     }
 
+    private fun handleAllowedWindowChange(pkg: String?) {
+        if (!lockStateProvider.isDeviceLocked()) {
+            volumeFloorGuard.endSession()
+            shadeGuard.detachAll()
+            return
+        }
+        val isForeignLockActivity =
+            pkg != null &&
+                !shadeInspector.isSystemUiPackage(pkg) &&
+                pkg != packageName &&
+                pkg != ANDROID_SYSTEM_PACKAGE
+        if (isForeignLockActivity) {
+            shadeGuard.detachAll()
+        } else {
+            shadeGuard.syncArmedState()
+        }
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     private fun registerPlatformMonitors() {
         if (!receiverRegistered) {
             val filter =
@@ -189,8 +224,10 @@ class PowerMenuBlockerService : AccessibilityService() {
                     addAction(VOLUME_CHANGED_ACTION)
                     addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
                 }
+            // RECEIVER_EXPORTED is required on API 33+ so system_server's hidden VOLUME_CHANGED_ACTION
+            // broadcast is delivered reliably across Android 13/14 OEM ROMs.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(lockLifecycleReceiver, filter, RECEIVER_NOT_EXPORTED)
+                registerReceiver(lockLifecycleReceiver, filter, RECEIVER_EXPORTED)
             } else {
                 registerReceiver(lockLifecycleReceiver, filter)
             }
@@ -210,5 +247,20 @@ class PowerMenuBlockerService : AccessibilityService() {
 
     private companion object {
         const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
+        const val ANDROID_SYSTEM_PACKAGE = "android"
+    }
+}
+
+private fun AccessibilityService.ensureRequiredFlags() {
+    runCatching {
+        val info = serviceInfo ?: return
+        val requiredFlags =
+            AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        if (info.flags and requiredFlags != requiredFlags) {
+            info.flags = info.flags or requiredFlags
+            serviceInfo = info
+        }
     }
 }

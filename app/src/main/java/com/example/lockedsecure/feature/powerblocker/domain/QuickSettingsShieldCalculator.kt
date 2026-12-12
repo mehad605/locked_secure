@@ -24,6 +24,7 @@ data class ShadeNodeSnapshot(
     val text: String?,
     val bounds: ScreenRect,
     val isVisibleToUser: Boolean,
+    val isClickable: Boolean = false,
 )
 
 /**
@@ -76,7 +77,7 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
             if (screenWidth <= 0 || screenHeight <= 0 || nodes.isEmpty()) {
                 emptyList()
             } else {
-                collectQuickSettingsBounds(nodes, screenHeight, statusBarHeight)
+                collectQuickSettingsBounds(nodes, screenWidth, screenHeight, statusBarHeight)
             }
         return resolveLayout(screenWidth, screenHeight, statusBarHeight, qsBounds)
     }
@@ -92,7 +93,7 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
         val top = (minTop - TOP_CUSHION_PX).coerceAtLeast(statusBarHeight)
         val maxAllowedBottom = (screenHeight * MAX_SHIELD_BOTTOM_RATIO).toInt()
         val bottom = (maxBottom + BOTTOM_CUSHION_PX).coerceAtMost(maxAllowedBottom)
-        return if (maxBottom <= statusBarHeight || bottom <= top) {
+        return if (maxBottom <= statusBarHeight + STATUS_BAR_MARGIN_PX || bottom <= top) {
             ShieldLayoutResult.Hide
         } else {
             ShieldLayoutResult.Show(ScreenRect(0, top, screenWidth, bottom))
@@ -101,20 +102,22 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
 
     private fun collectQuickSettingsBounds(
         nodes: List<ShadeNodeSnapshot>,
+        screenWidth: Int,
         screenHeight: Int,
         statusBarHeight: Int,
     ): List<ScreenRect> {
         val fullScreenThreshold = (screenHeight * FULL_WRAPPER_RATIO).toInt()
+        val minTileBottom = maxOf(statusBarHeight + STATUS_BAR_MARGIN_PX, 1)
         return nodes.mapNotNull { node ->
             val bounds = node.bounds
             val onScreen =
                 node.isVisibleToUser &&
                     bounds.isNonEmpty &&
-                    bounds.bottom > maxOf(statusBarHeight, 1) &&
+                    bounds.bottom > minTileBottom &&
                     bounds.top < screenHeight
             if (!onScreen || isExcludedNode(node)) return@mapNotNull null
 
-            val isQs = isQuickSettingsNode(node, screenHeight)
+            val isQs = isQuickSettingsNode(node, screenWidth, screenHeight, statusBarHeight)
             val isFullScreenNonControlCenter =
                 bounds.height >= fullScreenThreshold && !isControlCenterNode(node)
             if (isQs && !isFullScreenNonControlCenter) bounds else null
@@ -148,16 +151,36 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
 
     private fun isQuickSettingsNode(
         node: ShadeNodeSnapshot,
+        screenWidth: Int,
         screenHeight: Int,
+        statusBarHeight: Int,
     ): Boolean {
         val id = localViewId(node.viewId)
         val cls = node.className.orEmpty().lowercase()
         val matchesIdOrClass =
             QS_ID_TOKENS.any { token -> id.contains(token) } ||
                 QS_CLASS_TOKENS.any { token -> cls.contains(token) }
-        val compactTile = node.bounds.height <= screenHeight / TILE_MAX_DIVISOR
-        val label = "${node.contentDescription.orEmpty()} ${node.text.orEmpty()}".lowercase()
-        return matchesIdOrClass || (compactTile && SENSITIVE_TILE_LABELS.any { token -> label.contains(token) })
+        return matchesIdOrClass || isSensitiveTileControl(node, cls, screenWidth, screenHeight, statusBarHeight)
+    }
+
+    private fun isSensitiveTileControl(
+        node: ShadeNodeSnapshot,
+        lowerClass: String,
+        screenWidth: Int,
+        screenHeight: Int,
+        statusBarHeight: Int,
+    ): Boolean {
+        val interactive =
+            node.isClickable ||
+                TILE_CONTROL_CLASS_TOKENS.any { token -> lowerClass.contains(token) }
+        val compact =
+            node.bounds.top >= statusBarHeight &&
+                node.bounds.height <= screenHeight / TILE_MAX_HEIGHT_DIVISOR &&
+                node.bounds.width <= screenWidth / TILE_MAX_WIDTH_DIVISOR
+        if (!interactive || !compact) return false
+        val label = "${node.contentDescription.orEmpty()} ${node.text.orEmpty()}".trim().lowercase()
+        return label.length in 1..MAX_TILE_LABEL_LENGTH &&
+            SENSITIVE_TILE_LABELS.any { token -> label.contains(token) }
     }
 
     private fun localViewId(viewId: String?): String {
@@ -168,9 +191,12 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
     private companion object {
         const val MAX_SHIELD_BOTTOM_RATIO = 0.92f
         const val FULL_WRAPPER_RATIO = 0.90f
+        const val STATUS_BAR_MARGIN_PX = 12
         const val TOP_CUSHION_PX = 8
         const val BOTTOM_CUSHION_PX = 12
-        const val TILE_MAX_DIVISOR = 3
+        const val TILE_MAX_HEIGHT_DIVISOR = 4
+        const val TILE_MAX_WIDTH_DIVISOR = 2
+        const val MAX_TILE_LABEL_LENGTH = 40
 
         val UNLOCK_OR_CALL_TOKENS =
             listOf(
@@ -201,9 +227,20 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
                 "notification_stack_scroller",
                 "notification_panel",
                 "notification_shade",
+                "notification_main_column",
+                "notification_content",
+                "notification_header",
+                "expandable_notification_row",
+                "status_bar_latest_event_content",
                 "keyguard_bottom_area",
                 "keyguard_indication",
                 "keyguard_clock",
+                "keyguard_status_view",
+                "clock_view",
+                "date_view",
+                "owner_info",
+                "carrier_text",
+                "lock_icon",
                 "scrim",
                 "backdrop",
             )
@@ -234,13 +271,9 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
                 "quick_tile",
             )
 
-        val QS_CLASS_TOKENS =
-            listOf(
-                "qstile",
-                "qspanel",
-                "quickqspanel",
-                "controlcenter",
-            )
+        val QS_CLASS_TOKENS = listOf("qstile", "qspanel", "quickqspanel", "controlcenter")
+
+        val TILE_CONTROL_CLASS_TOKENS = listOf("switch", "button", "toggle")
 
         val SENSITIVE_TILE_LABELS =
             listOf(

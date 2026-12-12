@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">LockedSecure</string>
-    <string name="accessibility_service_description" formatted="false">LockedSecure blocks the power menu when locked, optionally guards full and half-pulled Quick Settings shades at 0 ms, and prevents lowering volume below 70% (or pre-lock level) while locked. Zero internet permission.</string>
+    <string name="accessibility_service_description" formatted="false">LockedSecure blocks the power menu when locked, optionally protects full and half-pulled Quick Settings shades, and prevents lowering volume below 70% (or pre-lock level) while locked. Zero internet permission.</string>
     <string name="dashboard_title">LOCKEDSECURE</string>
     <string name="dashboard_subtitle">ANTI-THEFT SHIELD</string>
     <string name="status_shield_active">Shield Active</string>
@@ -24,8 +24,8 @@
     <string name="shade_mode_shield_toggles">Shield Toggles</string>
     <string name="shade_mode_block_shade">Block Tray</string>
     <string name="shade_mode_desc_allow">Tray guard off — power menu blocking only; notification tray stays untouched.</string>
-    <string name="shade_mode_desc_shield">0 ms guard — protects both full and half-pulled quick toggles while keeping notifications readable.</string>
-    <string name="shade_mode_desc_block">0 ms guard — blocks both full and half-pulled notification &amp; Quick Settings trays while locked.</string>
+    <string name="shade_mode_desc_shield">Smooth native pull-down — covers full and half-pulled quick toggles while keeping notifications readable.</string>
+    <string name="shade_mode_desc_block">Blocks top status-bar pulls outright and collapses notification-drag half-pulls while locked.</string>
     <string name="volume_floor_title">Volume Floor While Locked</string>
     <string name="volume_floor_subtitle" formatted="false">Min 70% (or pre-lock level if lower). Can raise to 100%; unlock to lower.</string>
     <string name="state_on">On</string>

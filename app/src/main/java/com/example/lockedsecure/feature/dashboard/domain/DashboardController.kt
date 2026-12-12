@@ -30,9 +30,12 @@ class DashboardController(
     /** Returns true if the 70% / pre-lock volume floor guard is enabled. */
     fun loadVolumeFloorEnabled(): Boolean = volumeFloorStore.isEnabled()
 
-    /** Persists the user's volume-floor preference. */
+    /** Persists the user's volume-floor preference and clears any stale lock session when turned off. */
     fun onVolumeFloorToggled(enabled: Boolean) {
         volumeFloorStore.setEnabled(enabled)
+        if (!enabled) {
+            volumeFloorStore.writeSession(null)
+        }
     }
 
     /** Requests opening Android Accessibility settings. */
