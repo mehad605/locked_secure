@@ -106,7 +106,7 @@ class QuickSettingsShieldCalculatorTest {
     }
 
     @Test
-    fun detachesImmediatelyWhenUnlockBouncerOrEmergencyCallIsVisible() {
+    fun detachesImmediatelyWhenUnlockBouncerIsVisible() {
         val bouncerVisible =
             listOf(
                 node(id = "com.android.systemui:id/quick_qs_panel", bounds = rect(64, 380)),
@@ -116,6 +116,20 @@ class QuickSettingsShieldCalculatorTest {
         assertEquals(
             ShieldLayoutResult.ForceDetach,
             calculator.calculate(screenW, screenH, statusBarH, bouncerVisible),
+        )
+    }
+
+    @Test
+    fun doesNotForceDetachWhenLockScreenEmergencyButtonCoexistsWithShade() {
+        val realmeShadeWithEmergencyButton =
+            listOf(
+                node(id = "com.android.systemui:id/emergency_call_button", bounds = ScreenRect(220, 1380, 500, 1460)),
+                node(id = "com.android.systemui:id/quick_qs_panel", bounds = rect(64, 380)),
+            )
+
+        assertEquals(
+            ShieldLayoutResult.Show(ScreenRect(0, 64, screenW, 392)),
+            calculator.calculate(screenW, screenH, statusBarH, realmeShadeWithEmergencyButton),
         )
     }
 

@@ -141,7 +141,9 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
 
     private fun isExcludedNode(node: ShadeNodeSnapshot): Boolean {
         val id = localViewId(node.viewId)
-        return ShieldNodeTokens.EXCLUDED_IDS.any { token -> id.contains(token) }
+        return ShieldNodeTokens.EXCLUDED_IDS.any { token ->
+            if (token.length <= SHORT_EXACT_ID_MAX) id == token else id.contains(token)
+        }
     }
 
     private fun isControlCenterNode(node: ShadeNodeSnapshot): Boolean {
@@ -198,5 +200,6 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
         const val TILE_MAX_HEIGHT_DIVISOR = 4
         const val TILE_MAX_WIDTH_DIVISOR = 2
         const val MAX_TILE_LABEL_LENGTH = 40
+        const val SHORT_EXACT_ID_MAX = 5
     }
 }

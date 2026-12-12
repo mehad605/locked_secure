@@ -27,10 +27,10 @@ class ShadeGuardConfig(
  * - **`Block Tray`:** Attaches the invisible 0 ms [StatusBarGuardOverlay] over the status bar to
  *   prevent top-edge pulls outright, and uses [TouchWakeOverlay] + active gesture probing to
  *   collapse notification-drag half-pulls immediately.
- * - **`Shield Toggles`:** Leaves native pull-down gestures 100% untouched for smooth drags while
- *   [TouchWakeOverlay] triggers a bounded 40 ms active gesture probe the instant a finger touches
- *   the locked screen — landing [QuickSettingsShieldOverlay] during the pull (~40–80 ms) before a
- *   finger can ever lift to tap Silent, with 2-frame hide hysteresis eliminating any flicker.
+ * - **`Shield Toggles`:** Leaves native pull-down gestures 100% untouched while [TouchWakeOverlay]
+ *   triggers a bounded 75 ms gesture probe on `ACTION_OUTSIDE` — landing [QuickSettingsShieldOverlay]
+ *   during the pull, stopping the probe as soon as the shield lands, and applying 2-frame hide
+ *   hysteresis (180 ms) to eliminate flicker.
  */
 class LockScreenShadeGuard(
     private val service: AccessibilityService,
@@ -42,18 +42,13 @@ class LockScreenShadeGuard(
             hideConfirmScheduled = false
             refine(fromHideConfirm = true)
         }
-    private val activeProbeRunnable =
-        Runnable {
-            runActiveProbeStep()
-        }
+    private val activeProbeRunnable = Runnable { runActiveProbeStep() }
 
     private val statusBarGuard = StatusBarGuardOverlay(service) {}
     private val touchWakeOverlay = TouchWakeOverlay(service, ::startActiveGestureProbe)
-    private val shieldOverlay =
-        QuickSettingsShieldOverlay(service) {
-            dismissShade()
-        }
+    private val shieldOverlay = QuickSettingsShieldOverlay(service) { dismissShade() }
 
+    private var cachedDisplay: Triple<Int, Int, Int>? = null
     private var lastMutationInspectMs: Long = -MUTATION_INSPECT_INTERVAL_MS
     private var lastDismissMs: Long = -DISMISS_COOLDOWN_MS
     private var hideConfirmScheduled: Boolean = false
@@ -69,8 +64,8 @@ class LockScreenShadeGuard(
         }
         touchWakeOverlay.attach()
         if (mode == LockScreenShadeMode.BLOCK_SHADE) {
-            val (width, _, statusBarHeight) = config.shadeInspector.measureDisplay(service)
-            statusBarGuard.attach(width, statusBarHeight)
+            val display = cachedDisplay ?: config.shadeInspector.measureDisplay(service).also { cachedDisplay = it }
+            statusBarGuard.attach(display.first, display.third)
             shieldOverlay.detach()
             clearTimers(stopProbe = false)
         } else {
@@ -78,7 +73,7 @@ class LockScreenShadeGuard(
         }
     }
 
-    /** Starts a short, bounded 40 ms probe loop when the user touches the locked screen. */
+    /** Starts or extends a bounded 75 ms probe loop when the user touches or drags on lock screen. */
     fun startActiveGestureProbe() {
         val mode = config.shadeModeStore.readMode()
         if (mode == LockScreenShadeMode.ALLOW_SHADE || !config.isLockedAndIdle()) {
@@ -104,10 +99,11 @@ class LockScreenShadeGuard(
             return
         }
         val now = SystemClock.uptimeMillis()
+        val isSysUi = packageName == null || config.shadeInspector.isSystemUiPackage(packageName)
         val skip =
             shouldSkipMutation(
                 type = type,
-                isSystemUi = config.shadeInspector.isSystemUiPackage(packageName),
+                isSystemUi = isSysUi,
                 now = now,
                 lastOverlayMutationMs = shieldOverlay.lastMutationUptimeMs,
                 lastContentInspectMs = lastMutationInspectMs,
@@ -115,6 +111,9 @@ class LockScreenShadeGuard(
         if (skip) return
         if (isContentOrScrollEvent(type)) {
             lastMutationInspectMs = now
+            if (!shieldOverlay.isShowing) {
+                probeDeadlineMs = now + ACTIVE_PROBE_DURATION_MS
+            }
         }
         refine(fromHideConfirm = false)
     }
@@ -122,29 +121,30 @@ class LockScreenShadeGuard(
     /** Inspects SystemUI nodes and updates the shield (or collapses the shade in Block Tray mode). */
     fun refine(fromHideConfirm: Boolean = false) {
         val mode = config.shadeModeStore.readMode()
-        if (mode == LockScreenShadeMode.ALLOW_SHADE || !config.isLockedAndIdle()) {
+        if (!isGuardActive(mode, config.isLockedAndIdle())) {
             detachAll()
             return
         }
-        val (width, height, statusBarHeight) = config.shadeInspector.measureDisplay(service)
+        val display = cachedDisplay ?: config.shadeInspector.measureDisplay(service).also { cachedDisplay = it }
         val nodes = config.shadeInspector.captureSystemUiNodes(service, allowDeepFallback = true)
-        when (val result = config.shieldCalculator.calculate(width, height, statusBarHeight, nodes)) {
+        when (val result = config.shieldCalculator.calculate(display.first, display.second, display.third, nodes)) {
             is ShieldLayoutResult.Show -> {
-                clearTimers(stopProbe = false)
+                clearTimers(stopProbe = true)
                 if (mode != LockScreenShadeMode.BLOCK_SHADE) {
+                    config.shadeModeStore.writeCachedShieldRect("${display.first}x${display.second}", result.rect)
                     shieldOverlay.show(result.rect)
                 } else if (SystemClock.uptimeMillis() - lastDismissMs >= DISMISS_COOLDOWN_MS) {
                     dismissShade()
                 }
             }
-            ShieldLayoutResult.ForceDetach -> detachAll()
+            ShieldLayoutResult.ForceDetach -> detachAll(keepWakeSensor = true)
             ShieldLayoutResult.Hide -> handleHideResult(fromHideConfirm)
         }
     }
 
     /** Collapses an open notification/Quick Settings shade immediately. */
     fun dismissShade() {
-        clearTimers()
+        clearTimers(stopProbe = true)
         shieldOverlay.detach()
         lastDismissMs = SystemClock.uptimeMillis()
         val dismissed =
@@ -155,12 +155,15 @@ class LockScreenShadeGuard(
         }
     }
 
-    /** Detaches all overlays immediately (called on unlock, screen off, Off mode, or security UI). */
-    fun detachAll() {
-        clearTimers()
-        touchWakeOverlay.detach()
-        statusBarGuard.detach()
+    /** Detaches active overlays (optionally keeping the touch-wake sensor alive while still locked). */
+    fun detachAll(keepWakeSensor: Boolean = false) {
+        clearTimers(stopProbe = true)
         shieldOverlay.detach()
+        if (!keepWakeSensor) {
+            cachedDisplay = null
+            touchWakeOverlay.detach()
+            statusBarGuard.detach()
+        }
     }
 
     private fun runActiveProbeStep() {
@@ -169,16 +172,14 @@ class LockScreenShadeGuard(
             config.shadeModeStore.readMode() != LockScreenShadeMode.ALLOW_SHADE &&
                 config.isLockedAndIdle()
         if (!active || now > probeDeadlineMs) {
-            probeActive = false
-            mainHandler.removeCallbacks(activeProbeRunnable)
+            clearTimers(stopProbe = true)
             return
         }
         refine(fromHideConfirm = false)
         if (probeActive && SystemClock.uptimeMillis() <= probeDeadlineMs) {
             mainHandler.postDelayed(activeProbeRunnable, ACTIVE_PROBE_INTERVAL_MS)
         } else {
-            probeActive = false
-            mainHandler.removeCallbacks(activeProbeRunnable)
+            clearTimers(stopProbe = true)
         }
     }
 
@@ -196,7 +197,7 @@ class LockScreenShadeGuard(
         }
     }
 
-    private fun clearTimers(stopProbe: Boolean = true) {
+    private fun clearTimers(stopProbe: Boolean) {
         if (hideConfirmScheduled) {
             hideConfirmScheduled = false
             mainHandler.removeCallbacks(confirmHideRunnable)
@@ -208,7 +209,7 @@ class LockScreenShadeGuard(
     }
 
     private companion object {
-        const val ACTIVE_PROBE_INTERVAL_MS = 40L
+        const val ACTIVE_PROBE_INTERVAL_MS = 75L
         const val ACTIVE_PROBE_DURATION_MS = 950L
         const val HIDE_CONFIRM_DELAY_MS = 180L
         const val DISMISS_COOLDOWN_MS = 300L
@@ -216,7 +217,7 @@ class LockScreenShadeGuard(
 }
 
 private const val SELF_MUTATION_GRACE_MS = 100L
-private const val MUTATION_INSPECT_INTERVAL_MS = 60L
+private const val MUTATION_INSPECT_INTERVAL_MS = 65L
 
 private fun shouldSkipMutation(
     type: Int,
@@ -230,6 +231,11 @@ private fun shouldSkipMutation(
         isContentOrScrollEvent(type) -> !isSystemUi || now - lastContentInspectMs < MUTATION_INSPECT_INTERVAL_MS
         else -> false
     }
+
+private fun isGuardActive(
+    mode: LockScreenShadeMode,
+    lockedAndIdle: Boolean,
+): Boolean = mode != LockScreenShadeMode.ALLOW_SHADE && lockedAndIdle
 
 private fun isContentOrScrollEvent(type: Int): Boolean =
     type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || type == AccessibilityEvent.TYPE_VIEW_SCROLLED

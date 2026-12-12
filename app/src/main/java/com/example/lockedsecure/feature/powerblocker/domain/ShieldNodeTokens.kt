@@ -4,6 +4,8 @@ package com.example.lockedsecure.feature.powerblocker.domain
  * Pure Kotlin SystemUI node-classification token tables shared by [DefaultQuickSettingsShieldCalculator].
  */
 internal object ShieldNodeTokens {
+    // Deliberately omits `emergency_call` because Realme UI / OEM lock screens keep the Emergency
+    // button in the accessibility hierarchy while the shade is pulled down.
     val UNLOCK_OR_CALL =
         listOf(
             "keyguard_bouncer",
@@ -16,7 +18,6 @@ internal object ShieldNodeTokens {
             "keyguard_pattern",
             "simpin",
             "biometric",
-            "emergency_call",
             "incall",
         )
 
@@ -38,6 +39,12 @@ internal object ShieldNodeTokens {
             "notification_header",
             "expandable_notification_row",
             "status_bar_latest_event_content",
+            "app_name_text",
+            "header_text",
+            "big_text",
+            "inbox_text",
+            "title",
+            "text",
             "keyguard_bottom_area",
             "keyguard_indication",
             "keyguard_clock",

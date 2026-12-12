@@ -8,7 +8,7 @@ import com.example.lockedsecure.feature.powerblocker.domain.BootStartupStore
 
 /**
  * Direct-Boot-safe [BootStartupStore] backed by device-protected [SharedPreferences] and
- * `Settings.Global.BOOT_COUNT`.
+ * `Settings.Global.BOOT_COUNT`, caching boot state in memory to avoid per-event Binder IPC.
  */
 class AndroidBootStartupStore(
     context: Context,
@@ -18,29 +18,38 @@ class AndroidBootStartupStore(
         appContext
             .createDeviceProtectedStorageContext()
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val currentBootCount: Int by lazy { readCurrentBootCount() }
 
-    override fun isStartOnBootEnabled(): Boolean = prefs.getBoolean(KEY_START_ON_BOOT, true)
+    @Volatile
+    private var cachedStartOnBoot: Boolean = prefs.getBoolean(KEY_START_ON_BOOT, true)
+
+    @Volatile
+    private var cachedAuthorizedBoot: Int = prefs.getInt(KEY_AUTHORIZED_BOOT_COUNT, NO_AUTHORIZED_BOOT)
+
+    override fun isStartOnBootEnabled(): Boolean = cachedStartOnBoot
 
     override fun setStartOnBootEnabled(enabled: Boolean) {
+        cachedStartOnBoot = enabled
+        cachedAuthorizedBoot = currentBootCount
         prefs
             .edit()
             .putBoolean(KEY_START_ON_BOOT, enabled)
-            .putInt(KEY_AUTHORIZED_BOOT_COUNT, readCurrentBootCount())
+            .putInt(KEY_AUTHORIZED_BOOT_COUNT, currentBootCount)
             .apply()
     }
 
     override fun authorizeCurrentBoot() {
-        val bootCount = readCurrentBootCount()
-        if (prefs.getInt(KEY_AUTHORIZED_BOOT_COUNT, NO_AUTHORIZED_BOOT) != bootCount) {
-            prefs.edit().putInt(KEY_AUTHORIZED_BOOT_COUNT, bootCount).apply()
+        if (cachedAuthorizedBoot != currentBootCount) {
+            cachedAuthorizedBoot = currentBootCount
+            prefs.edit().putInt(KEY_AUTHORIZED_BOOT_COUNT, currentBootCount).apply()
         }
     }
 
     override fun isActiveForCurrentBoot(): Boolean =
         BootStartupPolicy.isActiveForBoot(
-            startOnBootEnabled = isStartOnBootEnabled(),
-            currentBootCount = readCurrentBootCount(),
-            authorizedBootCount = prefs.getInt(KEY_AUTHORIZED_BOOT_COUNT, NO_AUTHORIZED_BOOT),
+            startOnBootEnabled = cachedStartOnBoot,
+            currentBootCount = currentBootCount,
+            authorizedBootCount = cachedAuthorizedBoot,
         )
 
     private fun readCurrentBootCount(): Int =

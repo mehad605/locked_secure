@@ -10,7 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.5.1] - 2026-12-12
 
 ### Fixed
-- **Eliminated ~1 second shade shield delay (fast during-drag shielding with zero spasm):** Added a non-touchable `1x1` `TouchWakeOverlay` (`FLAG_WATCH_OUTSIDE_TOUCH`) and `typeTouchInteractionStart` wakeup that triggers a bounded 40 ms active gesture probe the instant a finger touches the locked screen — detecting full and half-pulled Quick Settings expansion *during* the pull (~40–80 ms) instead of waiting ~1 second for Android's debounced post-animation accessibility event. Also optimized `AccessibilityShadeInspector` to skip `StatusBar`-only windows and dead OEM view-ID Binder IPCs (~5x faster per probe) and expanded first-row OEM tile coverage so the Silent tile cannot be tapped.
+- **Fixed lock-screen shade shield failing to appear / ~1 s delay (Council-audited root causes):**
+  - Fixed `TouchWakeOverlay` WindowManager flags (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL | FLAG_WATCH_OUTSIDE_TOUCH`, removing contradictory `FLAG_NOT_TOUCHABLE`) so Android's `InputDispatcher` reliably wakes the 75 ms active gesture probe at 0 ms on every lock-screen touch without intercepting pull-downs.
+  - Removed the `skipGenericFastQsIds` poison latch and `72 dp` root filter in `AccessibilityShadeInspector`, separated unlock-safety queries from Quick Settings queries so collapsed/unrelated hits never suppress bounded BFS (360-node per-root budget), and propagated parent clickability to OEM tile-label child views.
+  - Removed `emergency_call_button` from `UNLOCK_OR_CALL` `ForceDetach` (which prematurely detached overlays on Realme UI lock screens where the Emergency button stays in the accessibility tree during shade pulls), kept `TouchWakeOverlay` alive across transient non-SystemUI lock events, stopped the probe loop as soon as the shield lands, and cached display metrics and boot-startup state in memory to avoid main-thread IPC saturation.
 
 ### Added
 - **User-configurable Volume Floor percentage (`10%` – `100%`):** Replaced the fixed 70% threshold with a customizable floor slider (`5%` steps, default `70%`) that keeps your pre-lock baseline rule (`min(preLockLevel, chosenFloor%)`) while allowing raises up to `100%`.

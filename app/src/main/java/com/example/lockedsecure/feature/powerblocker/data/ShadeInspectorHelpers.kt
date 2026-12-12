@@ -5,6 +5,8 @@ import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
+import com.example.lockedsecure.feature.powerblocker.domain.ShadeNodeSnapshot
 
 /**
  * Internal Android accessibility-tree helpers used by [AccessibilityShadeInspector].
@@ -23,7 +25,8 @@ internal object ShadeInspectorHelpers {
 
     fun enqueueChildrenIfAllowed(
         node: AccessibilityNodeInfo,
-        queue: ArrayDeque<AccessibilityNodeInfo>,
+        parentClickable: Boolean,
+        queue: ArrayDeque<Pair<AccessibilityNodeInfo, Boolean>>,
         remainingBudget: Int,
     ) {
         val local =
@@ -32,9 +35,10 @@ internal object ShadeInspectorHelpers {
                 .substringAfter(":id/", "")
                 .lowercase()
         if (local.isNotEmpty() && PRUNED_SUBTREE_IDS.any { token -> local.contains(token) }) return
+        val effectiveClickable = node.isClickable || parentClickable
         val childLimit = minOf(node.childCount, (remainingBudget - queue.size).coerceAtLeast(0))
         for (index in 0 until childLimit) {
-            node.getChild(index)?.let { queue.addLast(it) }
+            node.getChild(index)?.let { queue.addLast(it to effectiveClickable) }
         }
     }
 
@@ -55,6 +59,23 @@ internal object ShadeInspectorHelpers {
             }
         }
         return detected
+    }
+
+    fun toSnapshot(
+        node: AccessibilityNodeInfo,
+        rect: Rect,
+        effectiveClickable: Boolean,
+    ): ShadeNodeSnapshot {
+        val bounds = ScreenRect(rect.left, rect.top, rect.right, rect.bottom)
+        return ShadeNodeSnapshot(
+            viewId = node.viewIdResourceName,
+            className = node.className?.toString(),
+            contentDescription = node.contentDescription?.toString(),
+            text = node.text?.toString(),
+            bounds = bounds,
+            isVisibleToUser = node.isVisibleToUser,
+            isClickable = effectiveClickable,
+        )
     }
 
     fun recycleIfNeeded(node: AccessibilityNodeInfo) {

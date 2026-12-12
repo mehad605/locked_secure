@@ -216,7 +216,7 @@ class PowerMenuBlockerService : AccessibilityService() {
                     volumeFloorGuard.endSession()
                     shadeGuard.detachAll()
                 } else if (isForeignLockActivity(pkg, packageName, shadeInspector.isSystemUiPackage(pkg))) {
-                    shadeGuard.detachAll()
+                    shadeGuard.detachAll(keepWakeSensor = true)
                 } else {
                     shadeGuard.syncArmedState()
                 }
