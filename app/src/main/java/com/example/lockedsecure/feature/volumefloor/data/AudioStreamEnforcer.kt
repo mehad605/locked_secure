@@ -69,6 +69,7 @@ internal object AudioStreamEnforcer {
     fun captureVolumeSession(
         am: AudioManager,
         bootCount: Int,
+        floorPercent: Int = VolumeFloorPolicy.DEFAULT_FLOOR_PERCENT,
     ): LockVolumeSession {
         val ringMax = am.getStreamMaxVolume(AudioManager.STREAM_RING)
         val notifMax = am.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION)
@@ -76,20 +77,25 @@ internal object AudioStreamEnforcer {
         val isNormal = am.ringerMode == AudioManager.RINGER_MODE_NORMAL
         val ringFloor =
             if (isNormal) {
-                VolumeFloorPolicy.computeFloor(am.getStreamVolume(AudioManager.STREAM_RING), ringMax)
+                VolumeFloorPolicy.computeFloor(am.getStreamVolume(AudioManager.STREAM_RING), ringMax, floorPercent)
             } else {
                 0
             }
         val notifFloor =
             if (isNormal) {
-                VolumeFloorPolicy.computeFloor(am.getStreamVolume(AudioManager.STREAM_NOTIFICATION), notifMax)
+                VolumeFloorPolicy.computeFloor(
+                    am.getStreamVolume(AudioManager.STREAM_NOTIFICATION),
+                    notifMax,
+                    floorPercent,
+                )
             } else {
                 0
             }
         return LockVolumeSession(
             ringFloor = ringFloor,
             notificationFloor = notifFloor,
-            musicFloor = VolumeFloorPolicy.computeFloor(am.getStreamVolume(AudioManager.STREAM_MUSIC), musicMax),
+            musicFloor =
+                VolumeFloorPolicy.computeFloor(am.getStreamVolume(AudioManager.STREAM_MUSIC), musicMax, floorPercent),
             preLockWasNormal = isNormal,
             bootCount = bootCount,
         )

@@ -50,7 +50,7 @@ class AndroidVolumeFloorGuard(
         val existing = cachedSession ?: store.readSession()
         val session =
             VolumeFloorPolicy.ensureSession(existing, bootCount) {
-                AudioStreamEnforcer.captureVolumeSession(am, bootCount)
+                AudioStreamEnforcer.captureVolumeSession(am, bootCount, store.readFloorPercent())
             }
         cachedSession = session
         if (existing != session) {

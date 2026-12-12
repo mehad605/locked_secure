@@ -3,6 +3,7 @@ package com.example.lockedsecure.feature.volumefloor.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.lockedsecure.feature.volumefloor.domain.LockVolumeSession
+import com.example.lockedsecure.feature.volumefloor.domain.VolumeFloorPolicy
 import com.example.lockedsecure.feature.volumefloor.domain.VolumeFloorStore
 
 /**
@@ -20,6 +21,15 @@ class AndroidVolumeFloorStore(
 
     override fun setEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    override fun readFloorPercent(): Int =
+        VolumeFloorPolicy.sanitizePercent(
+            prefs.getInt(KEY_FLOOR_PERCENT, VolumeFloorPolicy.DEFAULT_FLOOR_PERCENT),
+        )
+
+    override fun writeFloorPercent(percent: Int) {
+        prefs.edit().putInt(KEY_FLOOR_PERCENT, VolumeFloorPolicy.sanitizePercent(percent)).apply()
     }
 
     override fun readSession(): LockVolumeSession? {
@@ -52,6 +62,7 @@ class AndroidVolumeFloorStore(
     private companion object {
         const val PREFS_NAME = "lockedsecure_volume_prefs"
         const val KEY_ENABLED = "volume_floor_enabled"
+        const val KEY_FLOOR_PERCENT = "volume_floor_percent"
         const val KEY_SESSION_ACTIVE = "session_active"
         const val KEY_RING_FLOOR = "session_ring_floor"
         const val KEY_NOTIF_FLOOR = "session_notif_floor"

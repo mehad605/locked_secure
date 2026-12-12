@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">LockedSecure</string>
-    <string name="accessibility_service_description" formatted="false">LockedSecure blocks the power menu when locked, optionally protects full and half-pulled Quick Settings shades, and prevents lowering volume below 70% (or pre-lock level) while locked. Zero internet permission.</string>
+    <string name="accessibility_service_description" formatted="false">LockedSecure blocks the power menu when locked, optionally protects full and half-pulled Quick Settings shades, and enforces your custom lock-screen volume floor. Zero internet permission.</string>
     <string name="dashboard_title">LOCKEDSECURE</string>
     <string name="dashboard_subtitle">ANTI-THEFT SHIELD</string>
     <string name="status_shield_active">Shield Active</string>
@@ -19,15 +19,24 @@
     <string name="device_admin_add_explanation">Protects LockedSecure from deletion.</string>
     <string name="toast_accessibility_settings_unavailable">Could not open Accessibility settings</string>
     <string name="toast_admin_settings_unavailable">Could not open Device Admin settings</string>
-    <string name="shade_mode_section_title">LOCK-SCREEN GUARDS (OPTIONAL)</string>
+    <string name="shade_mode_section_title">LOCK-SCREEN GUARDS</string>
+    <string name="tray_guard_title">Notification Tray</string>
     <string name="shade_mode_allow_shade">Off</string>
     <string name="shade_mode_shield_toggles">Shield Toggles</string>
     <string name="shade_mode_block_shade">Block Tray</string>
     <string name="shade_mode_desc_allow">Tray guard off — power menu blocking only; notification tray stays untouched.</string>
-    <string name="shade_mode_desc_shield">Smooth native pull-down — covers full and half-pulled quick toggles while keeping notifications readable.</string>
-    <string name="shade_mode_desc_block">Blocks top status-bar pulls outright and collapses notification-drag half-pulls while locked.</string>
-    <string name="volume_floor_title">Volume Floor While Locked</string>
-    <string name="volume_floor_subtitle" formatted="false">Min 70% (or pre-lock level if lower). Can raise to 100%; unlock to lower.</string>
+    <string name="shade_mode_desc_shield">Smooth native pull-down — shields full and half-pulled quick toggles while keeping notifications readable.</string>
+    <string name="shade_mode_desc_block">Blocks top status-bar pulls at 0 ms and collapses notification-drag half-pulls while locked.</string>
+    <string name="volume_floor_title">Volume Floor</string>
+    <string name="volume_floor_percent_format">%1$d%%</string>
+    <string name="volume_floor_min_label" formatted="false">10%</string>
+    <string name="volume_floor_max_label" formatted="false">100%</string>
+    <string name="volume_floor_desc_on">Won\'t drop below %1$d%% while locked (or your pre-lock level if lower). Raise to 100%% anytime.</string>
+    <string name="volume_floor_desc_off">Volume buttons and sliders work normally while locked.</string>
+    <string name="startup_section_title">STARTUP</string>
+    <string name="start_on_boot_title">Start on Boot</string>
+    <string name="start_on_boot_desc_on">Starts automatically after a reboot — even before your first unlock (Direct Boot).</string>
+    <string name="start_on_boot_desc_off">Stays paused after a reboot until you open LockedSecure.</string>
     <string name="state_on">On</string>
     <string name="state_off">Off</string>
     <string name="toast_volume_floor_active">Volume floor active · Unlock to lower</string>

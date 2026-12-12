@@ -1,8 +1,8 @@
 package com.example.lockedsecure.feature.dashboard.ui
 
 import android.view.View
+import com.example.lockedsecure.feature.dashboard.domain.GuardSettings
 import com.example.lockedsecure.feature.dashboard.domain.ProtectionStatus
-import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 
 /**
  * Public UI boundary for the LockedSecure dashboard screen.
@@ -14,12 +14,9 @@ interface DashboardUi {
     /** Root view hierarchy to attach as the Activity content view. */
     val rootView: View
 
-    /** Renders the latest [status] snapshot onto the dashboard controls. */
+    /** Renders the latest [status] snapshot onto the Core Protection card. */
     fun render(status: ProtectionStatus)
 
-    /** Renders the currently active [mode] on the lock-screen shade selector. */
-    fun renderShadeMode(mode: LockScreenShadeMode)
-
-    /** Renders whether the lock-screen 70% / pre-lock volume floor guard is enabled. */
-    fun renderVolumeFloor(enabled: Boolean)
+    /** Renders the latest [settings] snapshot onto Lock-Screen Guards and Startup cards. */
+    fun renderSettings(settings: GuardSettings)
 }

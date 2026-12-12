@@ -15,27 +15,38 @@ data class LockVolumeSession(
 )
 
 /**
- * Pure Kotlin volume-floor policy enforcing the lock-screen rule:
+ * Pure Kotlin volume-floor policy enforcing the configurable lock-screen rule:
  *
- * - If pre-lock volume is >= 70%, the lower limit while locked is 70% (`ceil(max * 0.70)`).
- * - If pre-lock volume is < 70%, the lower limit becomes that exact pre-lock level.
+ * - If pre-lock volume is >= [floorPercent]%, the lower limit while locked is
+ *   `ceil(max * floorPercent / 100)`.
+ * - If pre-lock volume is < [floorPercent]%, the lower limit becomes that exact pre-lock level.
  * - Volume may always be increased up to 100%, never lowered below the session floor.
  */
 object VolumeFloorPolicy {
-    private const val FLOOR_PERCENT = 70
+    const val DEFAULT_FLOOR_PERCENT = 70
+    const val MIN_FLOOR_PERCENT = 10
+    const val MAX_FLOOR_PERCENT = 100
+    const val STEP_PERCENT = 5
+
     private const val PERCENT_SCALE = 100
     private const val CEIL_OFFSET = 99
 
+    /** Clamps a user-configured floor percentage into the supported `10..100` range. */
+    fun sanitizePercent(percent: Int): Int = percent.coerceIn(MIN_FLOOR_PERCENT, MAX_FLOOR_PERCENT)
+
     /**
-     * Computes the integer volume-step floor for a stream with [preLockVolume] and [maxVolume].
+     * Computes the integer volume-step floor for a stream with [preLockVolume], [maxVolume], and
+     * user-selected [floorPercent] (defaults to [DEFAULT_FLOOR_PERCENT]).
      */
     fun computeFloor(
         preLockVolume: Int,
         maxVolume: Int,
+        floorPercent: Int = DEFAULT_FLOOR_PERCENT,
     ): Int {
         if (maxVolume <= 0 || preLockVolume <= 0) return 0
-        val seventyPercentStep = (maxVolume * FLOOR_PERCENT + CEIL_OFFSET) / PERCENT_SCALE
-        return minOf(preLockVolume, seventyPercentStep).coerceIn(0, maxVolume)
+        val safePercent = sanitizePercent(floorPercent)
+        val thresholdStep = (maxVolume * safePercent + CEIL_OFFSET) / PERCENT_SCALE
+        return minOf(preLockVolume, thresholdStep).coerceIn(0, maxVolume)
     }
 
     /**

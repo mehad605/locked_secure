@@ -11,6 +11,7 @@ import com.example.lockedsecure.app.LockedSecureApp
 import com.example.lockedsecure.feature.dashboard.domain.DashboardController
 import com.example.lockedsecure.feature.dashboard.domain.NavigationResult
 import com.example.lockedsecure.feature.dashboard.domain.SettingsTarget
+import com.example.lockedsecure.feature.dashboard.ui.DashboardCallbacks
 import com.example.lockedsecure.feature.dashboard.ui.DashboardUi
 import com.example.lockedsecure.feature.dashboard.ui.DashboardViewFactory
 
@@ -27,36 +28,45 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val activeController = LockedSecureApp.graph(this).createDashboardController(this)
-        val ui =
-            DashboardViewFactory.create(
-                context = this,
+        val graph = LockedSecureApp.graph(this)
+        graph.authorizeCurrentBoot()
+        val activeController = graph.createDashboardController(this)
+        val callbacks =
+            DashboardCallbacks(
                 onOpenAccessibility = { handleNavigation(activeController.onPowerBlockerAction()) },
                 onOpenAdmin = { handleNavigation(activeController.onAdminProtectionAction()) },
                 onSelectShadeMode = { mode ->
                     activeController.onShadeModeSelected(mode)
-                    dashboardUi?.renderShadeMode(mode)
+                    dashboardUi?.renderSettings(activeController.loadGuardSettings())
                 },
                 onToggleVolumeFloor = { enabled ->
                     activeController.onVolumeFloorToggled(enabled)
-                    dashboardUi?.renderVolumeFloor(enabled)
+                    dashboardUi?.renderSettings(activeController.loadGuardSettings())
+                },
+                onChangeVolumeFloorPercent = { percent ->
+                    activeController.onVolumeFloorPercentChanged(percent)
+                },
+                onToggleStartOnBoot = { enabled ->
+                    activeController.onStartOnBootToggled(enabled)
+                    graph.authorizeCurrentBoot()
+                    dashboardUi?.renderSettings(activeController.loadGuardSettings())
                 },
             )
+        val ui = DashboardViewFactory.create(this, callbacks)
         controller = activeController
         dashboardUi = ui
         setContentView(ui.rootView)
         configureEdgeToEdge()
         ui.render(activeController.loadStatus())
-        ui.renderShadeMode(activeController.loadShadeMode())
-        ui.renderVolumeFloor(activeController.loadVolumeFloorEnabled())
+        ui.renderSettings(activeController.loadGuardSettings())
     }
 
     override fun onResume() {
         super.onResume()
+        LockedSecureApp.graph(this).authorizeCurrentBoot()
         val activeController = controller ?: return
         dashboardUi?.render(activeController.loadStatus())
-        dashboardUi?.renderShadeMode(activeController.loadShadeMode())
-        dashboardUi?.renderVolumeFloor(activeController.loadVolumeFloorEnabled())
+        dashboardUi?.renderSettings(activeController.loadGuardSettings())
     }
 
     override fun onDestroy() {

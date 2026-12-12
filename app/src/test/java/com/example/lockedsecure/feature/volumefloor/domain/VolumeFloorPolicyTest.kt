@@ -37,6 +37,20 @@ class VolumeFloorPolicyTest {
     }
 
     @Test
+    fun supportsCustomUserConfiguredFloorPercentagesAndSanitizesBounds() {
+        assertEquals(10, VolumeFloorPolicy.sanitizePercent(0))
+        assertEquals(100, VolumeFloorPolicy.sanitizePercent(150))
+
+        // Custom 50% floor on 15-step stream: ceil(15 * 0.50) = 8
+        assertEquals(8, VolumeFloorPolicy.computeFloor(preLockVolume = 15, maxVolume = 15, floorPercent = 50))
+        assertEquals(5, VolumeFloorPolicy.computeFloor(preLockVolume = 5, maxVolume = 15, floorPercent = 50))
+
+        // Custom 90% floor on 100-step scale
+        assertEquals(90, VolumeFloorPolicy.computeFloor(preLockVolume = 100, maxVolume = 100, floorPercent = 90))
+        assertEquals(75, VolumeFloorPolicy.computeFloor(preLockVolume = 75, maxVolume = 100, floorPercent = 90))
+    }
+
+    @Test
     fun allowsIncreasingVolumeUpToMaxAndRestoresOnlyWhenBelowFloor() {
         assertNull(VolumeFloorPolicy.resolveRestoreTarget(currentVolume = 100, floor = 70))
         assertNull(VolumeFloorPolicy.resolveRestoreTarget(currentVolume = 70, floor = 70))

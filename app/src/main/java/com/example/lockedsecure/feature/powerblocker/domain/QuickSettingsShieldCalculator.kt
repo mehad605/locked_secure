@@ -34,7 +34,7 @@ sealed class ShieldLayoutResult {
     /** Unlock bouncer, biometric prompt, or emergency/in-call UI is active; detach all overlays. */
     data object ForceDetach : ShieldLayoutResult()
 
-    /** Shade is closed on the bare lock screen; keep only the invisible top peek barrier armed. */
+    /** Shade is closed on the bare lock screen; keep the shield hidden. */
     data object Hide : ShieldLayoutResult()
 
     /** Display or update the translucent touch-blocking shield strictly over [rect]. */
@@ -135,12 +135,13 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
                 node.bounds.top < screenHeight
         val id = localViewId(node.viewId)
         val cls = node.className.orEmpty().lowercase()
-        return visibleOnScreen && UNLOCK_OR_CALL_TOKENS.any { token -> id.contains(token) || cls.contains(token) }
+        return visibleOnScreen &&
+            ShieldNodeTokens.UNLOCK_OR_CALL.any { token -> id.contains(token) || cls.contains(token) }
     }
 
     private fun isExcludedNode(node: ShadeNodeSnapshot): Boolean {
         val id = localViewId(node.viewId)
-        return EXCLUDED_ID_TOKENS.any { token -> id.contains(token) }
+        return ShieldNodeTokens.EXCLUDED_IDS.any { token -> id.contains(token) }
     }
 
     private fun isControlCenterNode(node: ShadeNodeSnapshot): Boolean {
@@ -158,8 +159,8 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
         val id = localViewId(node.viewId)
         val cls = node.className.orEmpty().lowercase()
         val matchesIdOrClass =
-            QS_ID_TOKENS.any { token -> id.contains(token) } ||
-                QS_CLASS_TOKENS.any { token -> cls.contains(token) }
+            ShieldNodeTokens.QS_IDS.any { token -> id.contains(token) } ||
+                ShieldNodeTokens.QS_CLASSES.any { token -> cls.contains(token) }
         return matchesIdOrClass || isSensitiveTileControl(node, cls, screenWidth, screenHeight, statusBarHeight)
     }
 
@@ -172,7 +173,7 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
     ): Boolean {
         val interactive =
             node.isClickable ||
-                TILE_CONTROL_CLASS_TOKENS.any { token -> lowerClass.contains(token) }
+                ShieldNodeTokens.TILE_CONTROL_CLASSES.any { token -> lowerClass.contains(token) }
         val compact =
             node.bounds.top >= statusBarHeight &&
                 node.bounds.height <= screenHeight / TILE_MAX_HEIGHT_DIVISOR &&
@@ -180,7 +181,7 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
         if (!interactive || !compact) return false
         val label = "${node.contentDescription.orEmpty()} ${node.text.orEmpty()}".trim().lowercase()
         return label.length in 1..MAX_TILE_LABEL_LENGTH &&
-            SENSITIVE_TILE_LABELS.any { token -> label.contains(token) }
+            ShieldNodeTokens.SENSITIVE_TILE_LABELS.any { token -> label.contains(token) }
     }
 
     private fun localViewId(viewId: String?): String {
@@ -197,100 +198,5 @@ internal class DefaultQuickSettingsShieldCalculator : QuickSettingsShieldCalcula
         const val TILE_MAX_HEIGHT_DIVISOR = 4
         const val TILE_MAX_WIDTH_DIVISOR = 2
         const val MAX_TILE_LABEL_LENGTH = 40
-
-        val UNLOCK_OR_CALL_TOKENS =
-            listOf(
-                "keyguard_bouncer",
-                "bouncer",
-                "pinentry",
-                "passwordentry",
-                "lockpatternview",
-                "keyguard_pin",
-                "keyguard_password",
-                "keyguard_pattern",
-                "simpin",
-                "biometric",
-                "emergency_call",
-                "incall",
-            )
-
-        val EXCLUDED_ID_TOKENS =
-            listOf(
-                "qs_frame",
-                "quick_settings_container",
-                "expanded_qs_scroll_view",
-                "qs_expand",
-                "qs_signal_cluster",
-                "wifi_combo",
-                "mobile_combo",
-                "status_icons",
-                "notification_stack_scroller",
-                "notification_panel",
-                "notification_shade",
-                "notification_main_column",
-                "notification_content",
-                "notification_header",
-                "expandable_notification_row",
-                "status_bar_latest_event_content",
-                "keyguard_bottom_area",
-                "keyguard_indication",
-                "keyguard_clock",
-                "keyguard_status_view",
-                "clock_view",
-                "date_view",
-                "owner_info",
-                "carrier_text",
-                "lock_icon",
-                "scrim",
-                "backdrop",
-            )
-
-        val QS_ID_TOKENS =
-            listOf(
-                "quick_qs_panel",
-                "quick_settings_panel",
-                "quick_settings_background",
-                "qs_container",
-                "qs_panel",
-                "qs_pager",
-                "tile_page",
-                "qs_footer",
-                "qs_bottom",
-                "qs_detail",
-                "qs_brightness",
-                "brightness_slider",
-                "toggle_slider",
-                "qs_tile",
-                "tile_view",
-                "tile_label",
-                "control_center",
-                "miui_qs",
-                "oplus_qs",
-                "color_qs",
-                "xos_qs",
-                "quick_tile",
-            )
-
-        val QS_CLASS_TOKENS = listOf("qstile", "qspanel", "quickqspanel", "controlcenter")
-
-        val TILE_CONTROL_CLASS_TOKENS = listOf("switch", "button", "toggle")
-
-        val SENSITIVE_TILE_LABELS =
-            listOf(
-                "wi-fi",
-                "wifi",
-                "mobile data",
-                "airplane",
-                "aeroplane",
-                "bluetooth",
-                "location",
-                "sound",
-                "vibrate",
-                "silent",
-                "mute",
-                "ring",
-                "hotspot",
-                "do not disturb",
-            )
     }
 }

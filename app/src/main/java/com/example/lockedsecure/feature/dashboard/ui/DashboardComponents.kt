@@ -25,25 +25,24 @@ internal class StatusRowViews(
 
 /**
  * Reusable pure-Android View builders for the dashboard header, shield card, status rows,
- * and action buttons. Kept separate from [DashboardViewFactory] so each file and function
- * stays compact and focused on a single visual concern.
+ * dividers, toggle pills, and action buttons.
  */
 internal object DashboardComponents {
     fun buildHeader(context: Context): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, DashboardTheme.dp(context, 16f), 0, 0)
+            setPadding(0, DashboardTheme.dp(context, 8f), 0, DashboardTheme.dp(context, 4f))
             addView(
                 TextView(context).apply {
                     setText(R.string.dashboard_title)
                     setTextColor(DashboardTheme.TEXT_PRIMARY)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                     typeface = Typeface.create("sans-serif", Typeface.BOLD)
                     letterSpacing = 0.22f
                 },
             )
-            addView(fixedSpacer(context, 4f))
+            addView(fixedSpacer(context, 3f))
             addView(
                 TextView(context).apply {
                     setText(R.string.dashboard_subtitle)
@@ -59,8 +58,8 @@ internal object DashboardComponents {
         context: Context,
         shieldIcon: ShieldView,
     ): FrameLayout {
-        val haloSize = DashboardTheme.dp(context, 100f)
-        val iconSize = DashboardTheme.dp(context, 48f)
+        val haloSize = DashboardTheme.dp(context, 78f)
+        val iconSize = DashboardTheme.dp(context, 38f)
         return FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(haloSize, haloSize)
             addView(shieldIcon, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
@@ -70,17 +69,14 @@ internal object DashboardComponents {
     fun buildHeadlineText(context: Context): TextView =
         TextView(context).apply {
             setTextColor(DashboardTheme.TEXT_PRIMARY)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             letterSpacing = 0.02f
         }
 
     fun buildStatusRow(context: Context): StatusRowViews {
         val dotSize = DashboardTheme.dp(context, 6f)
-        val dot =
-            View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dotSize, dotSize)
-            }
+        val dot = View(context).apply { layoutParams = LinearLayout.LayoutParams(dotSize, dotSize) }
         val label =
             TextView(context).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -89,12 +85,13 @@ internal object DashboardComponents {
         val row =
             LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
+                gravity = Gravity.CENTER_VERTICAL
                 layoutParams = matchWidthParams()
                 addView(dot)
                 addView(
                     Space(context).apply {
-                        layoutParams = LinearLayout.LayoutParams(DashboardTheme.dp(context, 8f), 1)
+                        layoutParams =
+                            LinearLayout.LayoutParams(DashboardTheme.dp(context, 8f), 1)
                     },
                 )
                 addView(label)
@@ -110,14 +107,14 @@ internal object DashboardComponents {
             layoutParams =
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    DashboardTheme.dp(context, 56f),
+                    DashboardTheme.dp(context, 48f),
                 )
             isAllCaps = false
             stateListAnimator = null
             elevation = 0f
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            letterSpacing = 0.03f
+            letterSpacing = 0.02f
             setOnClickListener { onClick() }
         }
 
@@ -162,13 +159,13 @@ internal object DashboardComponents {
         val borderWidth = if (isActive) 1f else 0f
         val borderColor =
             if (isActive) {
-                DashboardTheme.withAlpha(DashboardTheme.ACCENT_ACTIVE, 0.30f)
+                DashboardTheme.withAlpha(DashboardTheme.ACCENT_ACTIVE, 0.32f)
             } else {
                 Color.TRANSPARENT
             }
         button.background =
             DashboardTheme.ripple(
-                DashboardTheme.roundedRect(context, fill, 18f, borderWidth, borderColor),
+                DashboardTheme.roundedRect(context, fill, 14f, borderWidth, borderColor),
             )
     }
 
@@ -178,11 +175,6 @@ internal object DashboardComponents {
     ): Space =
         Space(context).apply {
             layoutParams = LinearLayout.LayoutParams(1, DashboardTheme.dp(context, heightDp))
-        }
-
-    fun flexibleSpacer(context: Context): Space =
-        Space(context).apply {
-            layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
         }
 
     fun matchWidthParams(): LinearLayout.LayoutParams =

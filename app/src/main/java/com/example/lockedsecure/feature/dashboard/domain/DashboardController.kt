@@ -1,41 +1,75 @@
 package com.example.lockedsecure.feature.dashboard.domain
 
+import com.example.lockedsecure.feature.powerblocker.domain.BootStartupStore
 import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeModeStore
 import com.example.lockedsecure.feature.volumefloor.domain.LockVolumeSession
+import com.example.lockedsecure.feature.volumefloor.domain.VolumeFloorPolicy
 import com.example.lockedsecure.feature.volumefloor.domain.VolumeFloorStore
 
 /**
- * Coordinates dashboard state queries, optional lock-screen guards, and system-settings actions.
- *
- * Pure Kotlin controller decoupled from Android Activities and View toolkits.
+ * Immutable snapshot of the configurable lock-screen guards & startup settings rendered on the
+ * dashboard.
+ */
+data class GuardSettings(
+    val shadeMode: LockScreenShadeMode,
+    val volumeFloorEnabled: Boolean,
+    val volumeFloorPercent: Int,
+    val startOnBootEnabled: Boolean,
+)
+
+/**
+ * Collaborator bundle grouping the three optional lock-screen & startup persistence stores.
+ */
+data class GuardStores(
+    val shadeMode: LockScreenShadeModeStore = InMemoryShadeModeStore(),
+    val volumeFloor: VolumeFloorStore = InMemoryVolumeFloorStore(),
+    val bootStartup: BootStartupStore = InMemoryBootStartupStore(),
+)
+
+/**
+ * Coordinates dashboard state queries, optional lock-screen guards, startup preference, and
+ * system-settings actions. Pure Kotlin controller decoupled from Android Views.
  */
 class DashboardController(
     private val statusReader: ProtectionStatusReader,
     private val navigator: SettingsNavigator,
-    private val shadeModeStore: LockScreenShadeModeStore = InMemoryShadeModeStore(),
-    private val volumeFloorStore: VolumeFloorStore = InMemoryVolumeFloorStore(),
+    private val stores: GuardStores = GuardStores(),
 ) {
     /** Reads the latest [ProtectionStatus] from the platform. */
     fun loadStatus(): ProtectionStatus = statusReader.readStatus()
 
-    /** Reads the currently active [LockScreenShadeMode]. */
-    fun loadShadeMode(): LockScreenShadeMode = shadeModeStore.readMode()
+    /** Reads all optional lock-screen guard and startup settings in one snapshot. */
+    fun loadGuardSettings(): GuardSettings =
+        GuardSettings(
+            shadeMode = stores.shadeMode.readMode(),
+            volumeFloorEnabled = stores.volumeFloor.isEnabled(),
+            volumeFloorPercent = stores.volumeFloor.readFloorPercent(),
+            startOnBootEnabled = stores.bootStartup.isStartOnBootEnabled(),
+        )
 
     /** Persists a newly selected [LockScreenShadeMode]. */
     fun onShadeModeSelected(mode: LockScreenShadeMode) {
-        shadeModeStore.writeMode(mode)
+        stores.shadeMode.writeMode(mode)
     }
 
-    /** Returns true if the 70% / pre-lock volume floor guard is enabled. */
-    fun loadVolumeFloorEnabled(): Boolean = volumeFloorStore.isEnabled()
-
-    /** Persists the user's volume-floor preference and clears any stale lock session when turned off. */
+    /** Persists the user's volume-floor toggle and clears any stale lock session when turned off. */
     fun onVolumeFloorToggled(enabled: Boolean) {
-        volumeFloorStore.setEnabled(enabled)
+        stores.volumeFloor.setEnabled(enabled)
         if (!enabled) {
-            volumeFloorStore.writeSession(null)
+            stores.volumeFloor.writeSession(null)
         }
+    }
+
+    /** Persists the user's minimum lock-screen volume floor percentage (`10..100`). */
+    fun onVolumeFloorPercentChanged(percent: Int) {
+        stores.volumeFloor.writeFloorPercent(VolumeFloorPolicy.sanitizePercent(percent))
+        stores.volumeFloor.writeSession(null)
+    }
+
+    /** Persists whether LockedSecure starts protecting automatically on device boot. */
+    fun onStartOnBootToggled(enabled: Boolean) {
+        stores.bootStartup.setStartOnBootEnabled(enabled)
     }
 
     /** Requests opening Android Accessibility settings. */
@@ -57,6 +91,7 @@ private class InMemoryShadeModeStore : LockScreenShadeModeStore {
 
 private class InMemoryVolumeFloorStore : VolumeFloorStore {
     private var enabled: Boolean = true
+    private var floorPercent: Int = VolumeFloorPolicy.DEFAULT_FLOOR_PERCENT
     private var session: LockVolumeSession? = null
 
     override fun isEnabled(): Boolean = enabled
@@ -65,9 +100,25 @@ private class InMemoryVolumeFloorStore : VolumeFloorStore {
         this.enabled = enabled
     }
 
+    override fun readFloorPercent(): Int = floorPercent
+
+    override fun writeFloorPercent(percent: Int) {
+        floorPercent = VolumeFloorPolicy.sanitizePercent(percent)
+    }
+
     override fun readSession(): LockVolumeSession? = session
 
     override fun writeSession(session: LockVolumeSession?) {
         this.session = session
+    }
+}
+
+private class InMemoryBootStartupStore : BootStartupStore {
+    private var startOnBoot: Boolean = true
+
+    override fun isStartOnBootEnabled(): Boolean = startOnBoot
+
+    override fun setStartOnBootEnabled(enabled: Boolean) {
+        startOnBoot = enabled
     }
 }

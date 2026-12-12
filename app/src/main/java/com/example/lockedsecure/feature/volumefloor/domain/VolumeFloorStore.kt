@@ -1,21 +1,25 @@
 package com.example.lockedsecure.feature.volumefloor.domain
 
 /**
- * Persistence boundary for the lock-screen volume-floor toggle and active [LockVolumeSession].
- *
- * Platform implementations must use Direct-Boot-safe storage so enforcement survives process
- * restarts while locked and starts cleanly after a reboot before first unlock.
+ * Persistence contract for the optional lock-screen volume-floor toggle, user-configured floor
+ * percentage, and active [LockVolumeSession].
  */
 interface VolumeFloorStore {
-    /** Returns true if the 70% / pre-lock volume floor is enabled. */
+    /** Returns true when the lock-screen volume floor guard is enabled. */
     fun isEnabled(): Boolean
 
-    /** Enables or disables lock-screen volume-floor protection. */
+    /** Persists whether the lock-screen volume floor guard is enabled. */
     fun setEnabled(enabled: Boolean)
 
-    /** Reads the active [LockVolumeSession], or null when unlocked. */
+    /** Reads the user-configured minimum volume percentage (`10..100`, default `70`). */
+    fun readFloorPercent(): Int = VolumeFloorPolicy.DEFAULT_FLOOR_PERCENT
+
+    /** Persists the user-configured minimum volume percentage (`10..100`). */
+    fun writeFloorPercent(percent: Int) = Unit
+
+    /** Reads the currently persisted lock-screen volume session, or null when unlocked. */
     fun readSession(): LockVolumeSession?
 
-    /** Persists [session], or clears the active session when null. */
+    /** Persists [session], or clears it when `null`. */
     fun writeSession(session: LockVolumeSession?)
 }

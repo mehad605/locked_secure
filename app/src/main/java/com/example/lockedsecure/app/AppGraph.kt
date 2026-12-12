@@ -7,13 +7,16 @@ import com.example.lockedsecure.R
 import com.example.lockedsecure.feature.dashboard.data.AndroidProtectionStatusReader
 import com.example.lockedsecure.feature.dashboard.data.AndroidSettingsNavigator
 import com.example.lockedsecure.feature.dashboard.domain.DashboardController
+import com.example.lockedsecure.feature.dashboard.domain.GuardStores
 import com.example.lockedsecure.feature.dashboard.domain.ProtectionStatusReader
 import com.example.lockedsecure.feature.deviceadmin.data.AndroidDevicePolicyGateway
 import com.example.lockedsecure.feature.deviceadmin.domain.DeviceAdminFactory
 import com.example.lockedsecure.feature.deviceadmin.domain.UninstallProtectionUseCase
 import com.example.lockedsecure.feature.powerblocker.data.AccessibilityShadeInspector
+import com.example.lockedsecure.feature.powerblocker.data.AndroidBootStartupStore
 import com.example.lockedsecure.feature.powerblocker.data.AndroidLockScreenShadeModeStore
 import com.example.lockedsecure.feature.powerblocker.data.AndroidLockStateProvider
+import com.example.lockedsecure.feature.powerblocker.domain.BootStartupStore
 import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeModeStore
 import com.example.lockedsecure.feature.powerblocker.domain.LockStateProvider
 import com.example.lockedsecure.feature.powerblocker.domain.PowerBlockerFactory
@@ -46,6 +49,20 @@ class AppGraph(
     /** Platform keyguard lock-state provider. */
     val lockStateProvider: LockStateProvider by lazy {
         AndroidLockStateProvider(appContext)
+    }
+
+    /** Direct-Boot-safe persistence store for the user's Start-on-Boot preference. */
+    val bootStartupStore: BootStartupStore by lazy {
+        AndroidBootStartupStore(appContext)
+    }
+
+    /** Optional in-process wakeup callback invoked when the user opens LockedSecure after a boot. */
+    var onBootAuthorized: (() -> Unit)? = null
+
+    /** Authorizes protection for this boot cycle and wakes a dormant service immediately. */
+    fun authorizeCurrentBoot() {
+        bootStartupStore.authorizeCurrentBoot()
+        onBootAuthorized?.invoke()
     }
 
     /** Direct-Boot-safe persistence store for the lock-screen notification shade mode. */
@@ -111,8 +128,12 @@ class AppGraph(
         return DashboardController(
             statusReader = protectionStatusReader,
             navigator = navigator,
-            shadeModeStore = lockScreenShadeModeStore,
-            volumeFloorStore = volumeFloorStore,
+            stores =
+                GuardStores(
+                    shadeMode = lockScreenShadeModeStore,
+                    volumeFloor = volumeFloorStore,
+                    bootStartup = bootStartupStore,
+                ),
         )
     }
 

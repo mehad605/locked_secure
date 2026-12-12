@@ -13,16 +13,20 @@ import com.example.lockedsecure.feature.powerblocker.domain.ScreenRect
 import com.example.lockedsecure.feature.powerblocker.domain.ShadeNodeSnapshot
 
 /**
- * Low-latency inspector that snapshots Quick Settings & unlock-bouncer nodes across all active
- * SystemUI windows while locked (handling split StatusBar / NotificationShade / ControlCenter
- * windows across AOSP, Realme UI, MIUI, Infinix XOS, and Samsung One UI).
+ * Low-latency inspector that snapshots Quick Settings & unlock-bouncer nodes across active
+ * SystemUI shade windows while locked.
+ *
+ * Skips tiny `StatusBar`-only windows, checks unlock/emergency safety IDs first, adapts away from
+ * dead OEM fast-ID lookups once BFS discovers tiles on custom ROMs (Realme UI, MIUI, XOS), and
+ * prunes notification-row subtrees so lock-screen messages never slow down or starve tile detection.
  */
 class AccessibilityShadeInspector {
     private val learnedQsIds = LinkedHashSet<String>()
+    private var skipGenericFastQsIds: Boolean = false
 
     /**
-     * Snapshots relevant nodes across active SystemUI windows, or returns an empty list if no
-     * SystemUI window is currently active.
+     * Snapshots relevant nodes across active SystemUI shade windows, or returns an empty list if no
+     * SystemUI shade window is currently active.
      */
     fun captureSystemUiNodes(
         service: AccessibilityService,
@@ -34,7 +38,7 @@ class AccessibilityShadeInspector {
         val snapshots = ArrayList<ShadeNodeSnapshot>(FAST_CAPACITY)
         for (root in roots) {
             val pkg = root.packageName?.toString() ?: SYSTEM_UI_PACKAGE
-            snapshots.addAll(queryKnownSystemUiIds(root, pkg))
+            snapshots.addAll(queryFastIds(root, pkg))
         }
         if (snapshots.isEmpty() && allowDeepFallback) {
             val remainingBudget = intArrayOf(MAX_FALLBACK_NODES)
@@ -42,24 +46,27 @@ class AccessibilityShadeInspector {
                 if (remainingBudget[0] > 0) {
                     snapshots.addAll(walkBoundedBfs(root, remainingBudget))
                 } else {
-                    recycleIfNeeded(root)
+                    ShadeInspectorHelpers.recycleIfNeeded(root)
                 }
             }
-            learnDiscoveredIds(snapshots)
+            if (snapshots.isNotEmpty()) {
+                learnDiscoveredIds(snapshots)
+                skipGenericFastQsIds = true
+            }
         } else {
-            roots.forEach(::recycleIfNeeded)
+            roots.forEach(ShadeInspectorHelpers::recycleIfNeeded)
         }
         return snapshots
     }
 
     /**
      * Returns `(widthPx, heightPx, statusBarHeightPx)` using a consistent display source of truth
-     * and accurate `status_bar_height` resolution across API 24–36 notch & punch-hole displays.
+     * and accurate `StatusBar` height resolution across API 24–36 notch & punch-hole displays.
      */
     fun measureDisplay(service: AccessibilityService): Triple<Int, Int, Int> {
         val dm = service.resources.displayMetrics
         val minStatusBar = (DEFAULT_STATUS_BAR_DP * dm.density).toInt().coerceAtLeast(1)
-        val systemBarHeight = service.measureStatusBarWindowPx(minStatusBar)
+        val systemBarHeight = ShadeInspectorHelpers.measureStatusBarWindowPx(service, minStatusBar)
         val wm = service.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
             val bounds = wm.maximumWindowMetrics.bounds
@@ -83,13 +90,18 @@ class AccessibilityShadeInspector {
         packageName != null &&
             (packageName == SYSTEM_UI_PACKAGE || packageName.endsWith(SYSTEM_UI_SUFFIX))
 
-    private fun queryKnownSystemUiIds(
+    private fun queryFastIds(
         root: AccessibilityNodeInfo,
         pkg: String,
     ): List<ShadeNodeSnapshot> {
         val snapshots = ArrayList<ShadeNodeSnapshot>(FAST_CAPACITY)
         val rect = Rect()
-        val ids = if (learnedQsIds.isEmpty()) FAST_LOOKUP_IDS else FAST_LOOKUP_IDS + learnedQsIds
+        val ids =
+            if (skipGenericFastQsIds) {
+                SAFETY_LOOKUP_IDS + learnedQsIds
+            } else {
+                SAFETY_LOOKUP_IDS + QS_LOOKUP_IDS + learnedQsIds
+            }
         for (idName in ids) {
             val fullId = if (idName.contains(":id/")) idName else "$pkg:id/$idName"
             val matches =
@@ -99,7 +111,7 @@ class AccessibilityShadeInspector {
                     node.getBoundsInScreen(rect)
                     snapshots.add(toSnapshot(node, rect))
                 }
-                recycleIfNeeded(node)
+                ShadeInspectorHelpers.recycleIfNeeded(node)
             }
         }
         return snapshots
@@ -118,11 +130,11 @@ class AccessibilityShadeInspector {
             budget[0]--
             node.getBoundsInScreen(rect)
             snapshots.add(toSnapshot(node, rect))
-            enqueueChildrenIfAllowed(node, queue, budget[0])
-            recycleIfNeeded(node)
+            ShadeInspectorHelpers.enqueueChildrenIfAllowed(node, queue, budget[0])
+            ShadeInspectorHelpers.recycleIfNeeded(node)
         }
         while (queue.isNotEmpty()) {
-            recycleIfNeeded(queue.removeFirst())
+            ShadeInspectorHelpers.recycleIfNeeded(queue.removeFirst())
         }
         return snapshots
     }
@@ -134,7 +146,7 @@ class AccessibilityShadeInspector {
             val local = fullId.substringAfter(":id/", "").lowercase()
             val isQsCandidate =
                 local.isNotEmpty() &&
-                    !FAST_LOOKUP_IDS.contains(local) &&
+                    !QS_LOOKUP_IDS.contains(local) &&
                     LEARNABLE_ID_TOKENS.any { token -> local.contains(token) }
             if (isQsCandidate && learnedQsIds.size < MAX_LEARNED_IDS) {
                 learnedQsIds.add(fullId)
@@ -143,32 +155,40 @@ class AccessibilityShadeInspector {
     }
 
     private fun findSystemUiRoots(service: AccessibilityService): List<AccessibilityNodeInfo> {
-        val scoredRoots = ArrayList<Pair<Int, AccessibilityNodeInfo>>(4)
-        val windows = runCatching { service.windows }.getOrNull().orEmpty()
-        val bounds = Rect()
-        for (window in windows) {
-            val isOverlay = window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
-            val root = if (!isOverlay) window.root else null
-            if (root != null) {
-                if (isSystemUiPackage(root.packageName?.toString())) {
-                    window.getBoundsInScreen(bounds)
-                    scoredRoots.add(bounds.height() to root)
-                } else {
-                    recycleIfNeeded(root)
-                }
-            }
-        }
+        val minShadeHeight = (MIN_SHADE_WINDOW_DP * service.resources.displayMetrics.density).toInt()
+        val scoredRoots = collectWindowSystemUiRoots(service, minShadeHeight)
         if (scoredRoots.isEmpty()) {
             val activeRoot = service.rootInActiveWindow
             if (activeRoot != null && isSystemUiPackage(activeRoot.packageName?.toString())) {
                 scoredRoots.add(1 to activeRoot)
             } else if (activeRoot != null) {
-                recycleIfNeeded(activeRoot)
+                ShadeInspectorHelpers.recycleIfNeeded(activeRoot)
             }
         }
-        // Inspect the tallest SystemUI window first (NotificationShade / ControlCenter before StatusBar)
         scoredRoots.sortByDescending { it.first }
         return scoredRoots.map { it.second }
+    }
+
+    private fun collectWindowSystemUiRoots(
+        service: AccessibilityService,
+        minShadeHeight: Int,
+    ): ArrayList<Pair<Int, AccessibilityNodeInfo>> {
+        val scoredRoots = ArrayList<Pair<Int, AccessibilityNodeInfo>>(4)
+        val windows = runCatching { service.windows }.getOrNull().orEmpty()
+        val bounds = Rect()
+        for (window in windows) {
+            val isOverlay = window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+            window.getBoundsInScreen(bounds)
+            val root = if (!isOverlay && bounds.height() >= minShadeHeight) window.root else null
+            if (root != null) {
+                if (isSystemUiPackage(root.packageName?.toString())) {
+                    scoredRoots.add(bounds.height() to root)
+                } else {
+                    ShadeInspectorHelpers.recycleIfNeeded(root)
+                }
+            }
+        }
+        return scoredRoots
     }
 
     private fun toSnapshot(
@@ -190,25 +210,18 @@ class AccessibilityShadeInspector {
     private companion object {
         const val FAST_CAPACITY = 16
         const val FALLBACK_CAPACITY = 64
-        const val MAX_FALLBACK_NODES = 160
+        const val MAX_FALLBACK_NODES = 140
         const val MAX_LEARNED_IDS = 8
         const val DEFAULT_STATUS_BAR_DP = 24f
+        const val MIN_SHADE_WINDOW_DP = 72f
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         const val SYSTEM_UI_SUFFIX = ".systemui"
 
         val LEARNABLE_ID_TOKENS =
-            listOf(
-                "qs_tile",
-                "quick_qs",
-                "qs_panel",
-                "tile_view",
-                "control_center",
-                "brightness",
-            )
+            listOf("qs_tile", "quick_qs", "qs_panel", "tile_view", "control_center", "brightness")
 
-        val FAST_LOOKUP_IDS =
+        val SAFETY_LOOKUP_IDS =
             listOf(
-                // Unlock & emergency safety exclusions checked in-process first
                 "keyguard_bouncer",
                 "keyguard_pin_view",
                 "keyguard_password_view",
@@ -216,7 +229,10 @@ class AccessibilityShadeInspector {
                 "pinEntry",
                 "lockPatternView",
                 "emergency_call_button",
-                // Cross-OEM Quick Settings toggle & brightness containers
+            )
+
+        val QS_LOOKUP_IDS =
+            listOf(
                 "quick_qs_panel",
                 "quick_settings_panel",
                 "tile_page",
@@ -238,56 +254,5 @@ class AccessibilityShadeInspector {
                 "color_qs",
                 "xos_qs",
             )
-    }
-}
-
-private fun enqueueChildrenIfAllowed(
-    node: AccessibilityNodeInfo,
-    queue: ArrayDeque<AccessibilityNodeInfo>,
-    remainingBudget: Int,
-) {
-    val local =
-        node.viewIdResourceName
-            .orEmpty()
-            .substringAfter(":id/", "")
-            .lowercase()
-    if (local.isNotEmpty() && PRUNED_SUBTREE_IDS.any { token -> local.contains(token) }) return
-    val childLimit = minOf(node.childCount, (remainingBudget - queue.size).coerceAtLeast(0))
-    for (index in 0 until childLimit) {
-        node.getChild(index)?.let { queue.addLast(it) }
-    }
-}
-
-private val PRUNED_SUBTREE_IDS =
-    listOf(
-        "notification_stack_scroller",
-        "expandable_notification_row",
-        "keyguard_clock",
-        "keyguard_bottom_area",
-        "keyguard_indication",
-    )
-
-private fun AccessibilityService.measureStatusBarWindowPx(minStatusBarPx: Int): Int {
-    val maxStatusBarPx = (MAX_STATUS_BAR_DP * resources.displayMetrics.density).toInt()
-    val bounds = Rect()
-    var detected = 0
-    val windows = runCatching { this.windows }.getOrNull().orEmpty()
-    for (window in windows) {
-        if (window.type == AccessibilityWindowInfo.TYPE_SYSTEM) {
-            window.getBoundsInScreen(bounds)
-            if (bounds.top == 0 && bounds.height() in minStatusBarPx..maxStatusBarPx) {
-                detected = maxOf(detected, bounds.height())
-            }
-        }
-    }
-    return detected
-}
-
-private const val MAX_STATUS_BAR_DP = 64f
-
-private fun recycleIfNeeded(node: AccessibilityNodeInfo) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        @Suppress("DEPRECATION")
-        node.recycle()
     }
 }

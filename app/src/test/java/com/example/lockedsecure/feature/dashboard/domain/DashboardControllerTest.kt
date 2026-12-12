@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pure JVM unit tests for [DashboardController] and [ProtectionStatus].
+ * Pure JVM unit tests for [DashboardController], [ProtectionStatus], and [GuardSettings].
  */
 class DashboardControllerTest {
     @Test
@@ -19,7 +19,7 @@ class DashboardControllerTest {
     }
 
     @Test
-    fun controllerDelegatesStatusAndNavigationCalls() {
+    fun controllerDelegatesStatusNavigationAndGuardSettings() {
         val expectedStatus = ProtectionStatus(isAccessibilityEnabled = true, isAdminEnabled = false)
         val navigator =
             object : SettingsNavigator {
@@ -28,11 +28,7 @@ class DashboardControllerTest {
                 override fun openDeviceAdminSettings(): NavigationResult =
                     NavigationResult.Unavailable(SettingsTarget.DEVICE_ADMIN)
             }
-        val controller =
-            DashboardController(
-                statusReader = { expectedStatus },
-                navigator = navigator,
-            )
+        val controller = DashboardController(statusReader = { expectedStatus }, navigator = navigator)
 
         assertEquals(expectedStatus, controller.loadStatus())
         assertEquals(NavigationResult.Opened, controller.onPowerBlockerAction())
@@ -40,13 +36,22 @@ class DashboardControllerTest {
             NavigationResult.Unavailable(SettingsTarget.DEVICE_ADMIN),
             controller.onAdminProtectionAction(),
         )
-        assertEquals(LockScreenShadeMode.ALLOW_SHADE, controller.loadShadeMode())
+
+        val initial = controller.loadGuardSettings()
+        assertEquals(LockScreenShadeMode.ALLOW_SHADE, initial.shadeMode)
+        assertTrue(initial.volumeFloorEnabled)
+        assertEquals(70, initial.volumeFloorPercent)
+        assertTrue(initial.startOnBootEnabled)
+
         controller.onShadeModeSelected(LockScreenShadeMode.SHIELD_TOGGLES)
-        assertEquals(LockScreenShadeMode.SHIELD_TOGGLES, controller.loadShadeMode())
-        controller.onShadeModeSelected(LockScreenShadeMode.BLOCK_SHADE)
-        assertEquals(LockScreenShadeMode.BLOCK_SHADE, controller.loadShadeMode())
-        assertTrue(controller.loadVolumeFloorEnabled())
+        controller.onVolumeFloorPercentChanged(55)
         controller.onVolumeFloorToggled(false)
-        assertFalse(controller.loadVolumeFloorEnabled())
+        controller.onStartOnBootToggled(false)
+
+        val updated = controller.loadGuardSettings()
+        assertEquals(LockScreenShadeMode.SHIELD_TOGGLES, updated.shadeMode)
+        assertFalse(updated.volumeFloorEnabled)
+        assertEquals(55, updated.volumeFloorPercent)
+        assertFalse(updated.startOnBootEnabled)
     }
 }

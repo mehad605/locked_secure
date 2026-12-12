@@ -126,6 +126,18 @@ class AndroidVolumeFloorGuardTest {
         assertFalse(guard.handleKeyEvent(volUp, isLocked = true))
     }
 
+    @Test
+    fun respectsCustomUserConfiguredFloorPercentageEndToEnd() {
+        store.writeFloorPercent(50)
+        setAllStreams(15)
+        guard.beginSessionIfNeeded()
+
+        // ceil(15 * 0.50) = 8
+        audioManager.setStreamVolume(AudioManager.STREAM_RING, 3, 0)
+        guard.enforceIfLocked(isLocked = true)
+        assertEquals(8, audioManager.getStreamVolume(AudioManager.STREAM_RING))
+    }
+
     private fun setAllStreams(level: Int) {
         audioManager.setStreamVolume(AudioManager.STREAM_RING, level, 0)
         audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, level, 0)
@@ -134,12 +146,19 @@ class AndroidVolumeFloorGuardTest {
 
     private class FakeVolumeFloorStore : VolumeFloorStore {
         private var enabled: Boolean = true
+        private var floorPercent: Int = 70
         private var session: LockVolumeSession? = null
 
         override fun isEnabled(): Boolean = enabled
 
         override fun setEnabled(enabled: Boolean) {
             this.enabled = enabled
+        }
+
+        override fun readFloorPercent(): Int = floorPercent
+
+        override fun writeFloorPercent(percent: Int) {
+            floorPercent = percent
         }
 
         override fun readSession(): LockVolumeSession? = session

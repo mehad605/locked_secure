@@ -4,10 +4,13 @@ import android.app.Activity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.SeekBar
 import android.widget.TextView
+import com.example.lockedsecure.feature.dashboard.domain.GuardSettings
 import com.example.lockedsecure.feature.dashboard.domain.ProtectionStatus
 import com.example.lockedsecure.feature.powerblocker.domain.LockScreenShadeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,8 +19,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Unit tests for [DashboardViewFactory] verifying Core Contract C7 visual text/states and
- * button click dispatch across all protection combinations.
+ * Unit tests for [DashboardViewFactory] verifying Core Contract C7 visual text/states,
+ * button click dispatch, custom volume floor slider, and Start-on-Boot toggle.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
@@ -25,7 +28,11 @@ class DashboardViewFactoryTest {
     @Test
     fun rendersUnprotectedAndPartialProtectionStates() {
         val activity = Robolectric.buildActivity(Activity::class.java).create().get()
-        val ui = DashboardViewFactory.create(activity, onOpenAccessibility = {}, onOpenAdmin = {})
+        val ui =
+            DashboardViewFactory.create(
+                activity,
+                DashboardCallbacks(onOpenAccessibility = {}, onOpenAdmin = {}),
+            )
 
         ui.render(ProtectionStatus(isAccessibilityEnabled = false, isAdminEnabled = false))
         val textsOff = collectTexts(ui.rootView)
@@ -48,8 +55,11 @@ class DashboardViewFactoryTest {
         val ui =
             DashboardViewFactory.create(
                 context = activity,
-                onOpenAccessibility = { accessibilityClicks++ },
-                onOpenAdmin = { adminClicks++ },
+                callbacks =
+                    DashboardCallbacks(
+                        onOpenAccessibility = { accessibilityClicks++ },
+                        onOpenAdmin = { adminClicks++ },
+                    ),
             )
 
         ui.render(ProtectionStatus(isAccessibilityEnabled = true, isAdminEnabled = true))
@@ -67,52 +77,72 @@ class DashboardViewFactoryTest {
     }
 
     @Test
-    fun rendersAndSelectsAllLockScreenShadeModes() {
+    fun rendersAndDispatchesGuardModesVolumeFloorAndStartOnBoot() {
         val activity = Robolectric.buildActivity(Activity::class.java).create().get()
         val selectedModes = mutableListOf<LockScreenShadeMode>()
         val volumeFloorToggles = mutableListOf<Boolean>()
-        val ui =
-            DashboardViewFactory.create(
-                context = activity,
+        val startOnBootToggles = mutableListOf<Boolean>()
+        val callbacks =
+            DashboardCallbacks(
                 onOpenAccessibility = {},
                 onOpenAdmin = {},
                 onSelectShadeMode = { selectedModes += it },
                 onToggleVolumeFloor = { volumeFloorToggles += it },
+                onToggleStartOnBoot = { startOnBootToggles += it },
             )
+        val ui = DashboardViewFactory.create(activity, callbacks)
+        ui.renderSettings(GuardSettings(LockScreenShadeMode.ALLOW_SHADE, true, 75, true))
 
-        ui.renderShadeMode(LockScreenShadeMode.ALLOW_SHADE)
-        ui.renderVolumeFloor(true)
-        assertTrue(collectTexts(ui.rootView).contains("LOCK-SCREEN GUARDS (OPTIONAL)"))
-        assertTrue(collectTexts(ui.rootView).contains("Volume Floor While Locked"))
-        assertTrue(collectTexts(ui.rootView).any { it.contains("power menu blocking only") })
+        val expected =
+            listOf("LOCK-SCREEN GUARDS", "Notification Tray", "Volume Floor", "75%", "STARTUP", "Start on Boot")
+        assertTrue(collectTexts(ui.rootView).containsAll(expected))
+        assertNotNull(findSeekBar(ui.rootView))
 
         findTextView(ui.rootView, "Shield Toggles")?.performClick()
         findTextView(ui.rootView, "Block Tray")?.performClick()
         findTextView(ui.rootView, "Off")?.performClick()
-        findTextView(ui.rootView, "On")?.performClick()
-        assertEquals(
-            listOf(
-                LockScreenShadeMode.SHIELD_TOGGLES,
-                LockScreenShadeMode.BLOCK_SHADE,
-                LockScreenShadeMode.ALLOW_SHADE,
-            ),
-            selectedModes,
-        )
+        val onPills = collectTextViews(ui.rootView, "On")
+        assertEquals(2, onPills.size)
+        onPills[0].performClick()
+        onPills[1].performClick()
+
+        val expectedModes =
+            listOf(LockScreenShadeMode.SHIELD_TOGGLES, LockScreenShadeMode.BLOCK_SHADE, LockScreenShadeMode.ALLOW_SHADE)
+        assertEquals(expectedModes, selectedModes)
         assertEquals(listOf(false), volumeFloorToggles)
+        assertEquals(listOf(false), startOnBootToggles)
+    }
+
+    private fun findSeekBar(root: View): SeekBar? {
+        var found: SeekBar? = root as? SeekBar
+        if (found == null && root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                found = findSeekBar(root.getChildAt(i))
+                if (found != null) break
+            }
+        }
+        return found
     }
 
     private fun findTextView(
         root: View,
         target: String,
-    ): TextView? {
-        var found: TextView? = if (root is TextView && root.text?.toString() == target) root else null
-        if (found == null && root is ViewGroup) {
+    ): TextView? = collectTextViews(root, target).firstOrNull()
+
+    private fun collectTextViews(
+        root: View,
+        target: String,
+    ): List<TextView> {
+        val result = mutableListOf<TextView>()
+        if (root is TextView && root.text?.toString() == target) {
+            result.add(root)
+        }
+        if (root is ViewGroup) {
             for (i in 0 until root.childCount) {
-                found = findTextView(root.getChildAt(i), target)
-                if (found != null) break
+                result.addAll(collectTextViews(root.getChildAt(i), target))
             }
         }
-        return found
+        return result
     }
 
     private fun collectTexts(root: View): Set<String> {

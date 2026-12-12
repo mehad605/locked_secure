@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-12
+
+### Fixed
+- **Eliminated ~1 second shade shield delay (fast during-drag shielding with zero spasm):** Added a non-touchable `1x1` `TouchWakeOverlay` (`FLAG_WATCH_OUTSIDE_TOUCH`) and `typeTouchInteractionStart` wakeup that triggers a bounded 40 ms active gesture probe the instant a finger touches the locked screen — detecting full and half-pulled Quick Settings expansion *during* the pull (~40–80 ms) instead of waiting ~1 second for Android's debounced post-animation accessibility event. Also optimized `AccessibilityShadeInspector` to skip `StatusBar`-only windows and dead OEM view-ID Binder IPCs (~5x faster per probe) and expanded first-row OEM tile coverage so the Silent tile cannot be tapped.
+
+### Added
+- **User-configurable Volume Floor percentage (`10%` – `100%`):** Replaced the fixed 70% threshold with a customizable floor slider (`5%` steps, default `70%`) that keeps your pre-lock baseline rule (`min(preLockLevel, chosenFloor%)`) while allowing raises up to `100%`.
+- **Optional `Start on Boot` toggle:** Lets users choose whether LockedSecure activates immediately after a reboot (Direct Boot, on by default) or stays paused after a reboot until LockedSecure is explicitly opened — without revoking Accessibility permissions.
+
+### Changed
+- **HCI-grounded 3-card dashboard redesign:** Reorganized the dashboard into three clear visual sections (**Core Protection** with co-located status & setup actions, **Lock-Screen Guards** with progressive-disclosure volume slider & live descriptions, and **Startup**), improving scannability, touch targets, and immediate feedback while staying under ~85 KiB.
+
 ## [2.5.0] - 2026-12-12
 
 ### Fixed

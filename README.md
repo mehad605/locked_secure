@@ -68,8 +68,8 @@ One matte-dark dashboard. Clear protection status, optional lock-screen guard to
 | --- | --- | --- |
 | **Power Menu Blocker** | Always On *(when service enabled)* | Detects system power / shutdown dialogs across AOSP, Realme UI / ColorOS, MIUI / HyperOS, Infinix XOS, and Samsung One UI and dismisses them immediately while locked. |
 | **Lock-Screen Tray Guard** | Optional (`Off` / `Shield Toggles` / `Block Tray`) | • **`Off`**: Power menu blocking only; notification tray is untouched.<br />• **`Shield Toggles`**: Keeps native pull-down smooth (both full and half-pulled notification drags) and covers only the Quick Settings toggle area so notifications stay readable.<br />• **`Block Tray`**: Blocks top status-bar pulls outright at 0 ms and immediately collapses notification-drag half-pulls. |
-| **Lock-Screen Volume Floor** | Optional (`On` by default) | Keeps Ring, Notification, and Media volume at or above **70%** — or at your exact **pre-lock level** if it was already below 70% (e.g., 85% → min 70%; 65% → min 65%; 30% → min 30%). Raising volume up to 100% is always allowed; active voice/VoIP calls and alarms are exempted. |
-| **Direct Boot Ready** | Always On | Declared `android:directBootAware="true"`, so protection starts automatically on the encrypted lock screen after a forced reboot — *before* the first unlock. |
+| **Lock-Screen Volume Floor** | Optional (`On` · `70%` default, configurable `10%–100%`) | Keeps Ring, Notification, and Media volume at or above your chosen floor percentage — or at your exact **pre-lock level** if it was already lower (e.g., 70% floor: 85% → min 70%, 65% → min 65%). Raising volume up to 100% is always allowed; active voice/VoIP calls and alarms are exempted. |
+| **Start on Boot (Direct Boot)** | Optional (`On` by default) | When **On**, `android:directBootAware="true"` activates protection immediately on the encrypted lock screen after a forced reboot — *before* the first unlock. When **Off**, protection stays paused after a reboot until you open LockedSecure. |
 | **Uninstall & Safe Mode Resistance** | Device Admin *(+ optional Device Owner)* | Device Administrator blocks casual uninstallation; optional Device Owner mode blocks `adb uninstall` and enforces `DISALLOW_SAFE_BOOT`. |
 
 ### Lightweight by Design
@@ -105,7 +105,7 @@ Install directly on your phone (or via `adb install -r locked-secure-*-universal
 1. Open **LockedSecure**.
 2. Tap **Enable Power Blocker** and turn on **LockedSecure** in Android Accessibility settings.
 3. Return to the app and tap **Enable Admin Protection** to activate Device Administrator.
-4. *(Optional)* Configure **Lock-Screen Guards**: choose **Off**, **Shield Toggles**, or **Block Tray**, and toggle **Volume Floor While Locked**.
+4. *(Optional)* Customize **Lock-Screen Guards** (**Off** / **Shield Toggles** / **Block Tray** + your **Volume Floor %** slider) and **Startup** (**Start on Boot**).
 
 When both status rows turn emerald green (**Shield Active**), you're protected.
 
