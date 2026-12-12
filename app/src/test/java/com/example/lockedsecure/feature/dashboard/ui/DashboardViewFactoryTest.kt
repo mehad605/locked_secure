@@ -56,10 +56,10 @@ class DashboardViewFactoryTest {
             DashboardViewFactory.create(
                 context = activity,
                 callbacks =
-                    DashboardCallbacks(
-                        onOpenAccessibility = { accessibilityClicks++ },
-                        onOpenAdmin = { adminClicks++ },
-                    ),
+                DashboardCallbacks(
+                    onOpenAccessibility = { accessibilityClicks++ },
+                    onOpenAdmin = { adminClicks++ },
+                ),
             )
 
         ui.render(ProtectionStatus(isAccessibilityEnabled = true, isAdminEnabled = true))

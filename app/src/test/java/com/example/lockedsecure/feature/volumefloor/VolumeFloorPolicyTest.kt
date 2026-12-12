@@ -1,4 +1,4 @@
-package com.example.lockedsecure.feature.volumefloor.domain
+package com.example.lockedsecure.feature.volumefloor
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

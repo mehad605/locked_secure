@@ -39,11 +39,10 @@ class PowerMenuBlockerCharacterizationTest {
         type: Int = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
         pkg: String? = "com.android.systemui",
         cls: String? = "com.android.systemui.globalactions.GlobalActionsDialog",
-    ): AccessibilityEvent =
-        AccessibilityEvent(type).apply {
-            packageName = pkg
-            className = cls
-        }
+    ): AccessibilityEvent = AccessibilityEvent(type).apply {
+        packageName = pkg
+        className = cls
+    }
 
     @Test
     fun blocksStandardGlobalActionsDialogWhenLocked() {

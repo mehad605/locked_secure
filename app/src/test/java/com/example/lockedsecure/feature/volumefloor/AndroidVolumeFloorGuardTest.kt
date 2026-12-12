@@ -1,11 +1,9 @@
-package com.example.lockedsecure.feature.volumefloor.data
+package com.example.lockedsecure.feature.volumefloor
 
 import android.content.Context
 import android.media.AudioManager
 import android.view.KeyEvent
 import androidx.test.core.app.ApplicationProvider
-import com.example.lockedsecure.feature.volumefloor.domain.LockVolumeSession
-import com.example.lockedsecure.feature.volumefloor.domain.VolumeFloorStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

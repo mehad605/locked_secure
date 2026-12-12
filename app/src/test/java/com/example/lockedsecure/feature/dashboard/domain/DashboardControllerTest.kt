@@ -25,8 +25,7 @@ class DashboardControllerTest {
             object : SettingsNavigator {
                 override fun openAccessibilitySettings(): NavigationResult = NavigationResult.Opened
 
-                override fun openDeviceAdminSettings(): NavigationResult =
-                    NavigationResult.Unavailable(SettingsTarget.DEVICE_ADMIN)
+                override fun openDeviceAdminSettings(): NavigationResult = NavigationResult.Unavailable(SettingsTarget.DEVICE_ADMIN)
             }
         val controller = DashboardController(statusReader = { expectedStatus }, navigator = navigator)
 

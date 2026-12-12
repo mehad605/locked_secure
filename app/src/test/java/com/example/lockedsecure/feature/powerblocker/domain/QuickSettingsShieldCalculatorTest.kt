@@ -184,16 +184,15 @@ class QuickSettingsShieldCalculatorTest {
         id: String,
         desc: String,
         bounds: ScreenRect,
-    ): ShadeNodeSnapshot =
-        ShadeNodeSnapshot(
-            viewId = id,
-            className = "android.view.ViewGroup",
-            contentDescription = desc,
-            text = null,
-            bounds = bounds,
-            isVisibleToUser = true,
-            isClickable = true,
-        )
+    ): ShadeNodeSnapshot = ShadeNodeSnapshot(
+        viewId = id,
+        className = "android.view.ViewGroup",
+        contentDescription = desc,
+        text = null,
+        bounds = bounds,
+        isVisibleToUser = true,
+        isClickable = true,
+    )
 
     private fun node(
         id: String? = null,
@@ -201,13 +200,12 @@ class QuickSettingsShieldCalculatorTest {
         desc: String? = null,
         bounds: ScreenRect = rect(0, 200),
         visible: Boolean = true,
-    ): ShadeNodeSnapshot =
-        ShadeNodeSnapshot(
-            viewId = id,
-            className = cls,
-            contentDescription = desc,
-            text = null,
-            bounds = bounds,
-            isVisibleToUser = visible,
-        )
+    ): ShadeNodeSnapshot = ShadeNodeSnapshot(
+        viewId = id,
+        className = cls,
+        contentDescription = desc,
+        text = null,
+        bounds = bounds,
+        isVisibleToUser = visible,
+    )
 }

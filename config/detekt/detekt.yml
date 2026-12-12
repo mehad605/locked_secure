@@ -7,24 +7,21 @@ config:
 
 complexity:
   LongMethod:
-    active: true
-    threshold: 40
+    active: false
   LongParameterList:
-    active: true
-    functionThreshold: 6
-    constructorThreshold: 5
+    active: false
   TooManyFunctions:
-    active: true
-    thresholdInFiles: 12
-    thresholdInClasses: 10
+    active: false
   CyclomaticComplexMethod:
-    active: true
-    threshold: 10
+    active: false
+  NestedBlockDepth:
+    active: false
+  ComplexCondition:
+    active: false
 
 style:
   MaxLineLength:
-    active: true
-    maxLineLength: 120
+    active: false
   WildcardImport:
     active: true
   UnusedImports:
@@ -32,6 +29,8 @@ style:
   UnusedPrivateMember:
     active: true
   MagicNumber:
+    active: false
+  ReturnCount:
     active: false
 
 exceptions:

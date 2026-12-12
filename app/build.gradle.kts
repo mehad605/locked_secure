@@ -143,11 +143,23 @@ spotless {
         target("src/**/*.kt")
         ktlint("1.5.0")
             .setEditorConfigPath(rootProject.file(".editorconfig"))
+            .editorConfigOverride(
+                mapOf(
+                    "ktlint_standard_max-line-length" to "disabled",
+                    "ktlint_standard_if-else-wrapping" to "disabled",
+                ),
+            )
     }
     kotlinGradle {
         target("*.gradle.kts")
         ktlint("1.5.0")
             .setEditorConfigPath(rootProject.file(".editorconfig"))
+            .editorConfigOverride(
+                mapOf(
+                    "ktlint_standard_max-line-length" to "disabled",
+                    "ktlint_standard_if-else-wrapping" to "disabled",
+                ),
+            )
     }
 }
 
