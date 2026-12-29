@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-30
+
+### Performance
+- **Dynamic accessibility event subscription (eliminates unlocked `system_server` UI stalls):**
+  - While the device is **unlocked**, `PowerMenuBlockerService` now narrows `serviceInfo.eventTypes` to `TYPE_WINDOW_STATE_CHANGED` (`150 ms` timeout) instead of receiving global `TYPE_VIEW_SCROLLED`, `TYPE_WINDOW_CONTENT_CHANGED`, and `TYPE_WINDOWS_CHANGED` events across all apps at `40 ms`.
+  - On `ACTION_SCREEN_OFF` and whenever locked, full lock-screen event monitoring (`40 ms` timeout) is immediately restored so power menu, Quick Settings, and volume-floor protection remain 100% unchanged.
+
 ## [2.5.3] - 2026-12-13
 
 ### Fixed

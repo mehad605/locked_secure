@@ -1,6 +1,7 @@
 package com.example.lockedsecure
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
 import android.content.Context
 import android.view.accessibility.AccessibilityEvent
@@ -200,5 +201,24 @@ class PowerMenuBlockerCharacterizationTest {
         )
 
         assertTrue(shadowService.globalActionsPerformed.isEmpty())
+    }
+
+    @Test
+    fun narrowsAccessibilityEventsWhenUnlockedAndRestoresWhenLocked() {
+        val info =
+            AccessibilityServiceInfo().apply {
+                eventTypes = PowerMenuBlockerService.LOCKED_EVENT_TYPES
+                notificationTimeout = PowerMenuBlockerService.LOCKED_TIMEOUT_MS
+            }
+
+        assertTrue(PowerMenuBlockerService.applyEventSubscription(info, locked = false))
+        assertEquals(PowerMenuBlockerService.UNLOCKED_EVENT_TYPES, info.eventTypes)
+        assertEquals(PowerMenuBlockerService.UNLOCKED_TIMEOUT_MS, info.notificationTimeout)
+        assertTrue(!PowerMenuBlockerService.applyEventSubscription(info, locked = false))
+
+        assertTrue(PowerMenuBlockerService.applyEventSubscription(info, locked = true))
+        assertEquals(PowerMenuBlockerService.LOCKED_EVENT_TYPES, info.eventTypes)
+        assertEquals(PowerMenuBlockerService.LOCKED_TIMEOUT_MS, info.notificationTimeout)
+        assertTrue(!PowerMenuBlockerService.applyEventSubscription(info, locked = true))
     }
 }

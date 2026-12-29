@@ -54,11 +54,13 @@ class PowerMenuBlockerService : AccessibilityService() {
             if (!graph.bootStartupStore.isActiveForCurrentBoot()) return
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    updateEventSubscription(locked = true)
                     graph.volumeFloorGuard.beginSessionIfNeeded()
                     shadeGuard.detachAll()
                 }
                 Intent.ACTION_SCREEN_ON -> syncLockState()
                 Intent.ACTION_USER_PRESENT -> {
+                    updateEventSubscription(locked = false)
                     graph.volumeFloorGuard.endSession()
                     shadeGuard.detachAll()
                 }
@@ -105,6 +107,7 @@ class PowerMenuBlockerService : AccessibilityService() {
             -> if (graph.lockStateProvider.isDeviceLocked()) {
                 shadeGuard.onShadeMutationEvent(type, event.packageName?.toString())
             } else {
+                updateEventSubscription(locked = false)
                 graph.volumeFloorGuard.endSession()
                 shadeGuard.detachAll()
             }
@@ -137,12 +140,23 @@ class PowerMenuBlockerService : AccessibilityService() {
     }
 
     private fun syncLockState() {
-        if (graph.lockStateProvider.isDeviceLocked()) {
+        val locked = graph.lockStateProvider.isDeviceLocked()
+        updateEventSubscription(locked)
+        if (locked) {
             graph.volumeFloorGuard.beginSessionIfNeeded()
             shadeGuard.syncArmedState()
         } else {
             graph.volumeFloorGuard.endSession()
             shadeGuard.detachAll()
+        }
+    }
+
+    private fun updateEventSubscription(locked: Boolean) {
+        runCatching {
+            val info = serviceInfo ?: return@runCatching
+            if (applyEventSubscription(info, locked)) {
+                serviceInfo = info
+            }
         }
     }
 
@@ -163,6 +177,7 @@ class PowerMenuBlockerService : AccessibilityService() {
             PowerMenuDecision.SHIELD_QUICK_SETTINGS -> shadeGuard.refine(fromHideConfirm = false)
             PowerMenuDecision.ALLOW -> when {
                 !graph.lockStateProvider.isDeviceLocked() -> {
+                    updateEventSubscription(locked = false)
                     graph.volumeFloorGuard.endSession()
                     shadeGuard.detachAll()
                 }
@@ -195,6 +210,25 @@ class PowerMenuBlockerService : AccessibilityService() {
                 contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeSettingsObserver)
                 observerRegistered = true
             }
+        }
+    }
+
+    internal companion object {
+        const val UNLOCKED_EVENT_TYPES = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        const val LOCKED_EVENT_TYPES = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED or
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+            AccessibilityEvent.TYPE_VIEW_SCROLLED
+        const val LOCKED_TIMEOUT_MS = 40L
+        const val UNLOCKED_TIMEOUT_MS = 150L
+
+        fun applyEventSubscription(info: AccessibilityServiceInfo, locked: Boolean): Boolean {
+            val targetEvents = if (locked) LOCKED_EVENT_TYPES else UNLOCKED_EVENT_TYPES
+            val targetTimeout = if (locked) LOCKED_TIMEOUT_MS else UNLOCKED_TIMEOUT_MS
+            if (info.eventTypes == targetEvents && info.notificationTimeout == targetTimeout) return false
+            info.eventTypes = targetEvents
+            info.notificationTimeout = targetTimeout
+            return true
         }
     }
 }
